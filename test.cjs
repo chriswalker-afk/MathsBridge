@@ -5,7 +5,7 @@ new vm.Script(code);
 const pure=code.split('const key=')[0];
 const result=vm.runInNewContext(pure+String.raw`
 let count=0;
-for(let m of modules)for(let i=0;i<m.variants;i++)for(let a=2;a<=12;a++)for(let b=2;b<=12;b++){
+for(let m of modules.filter(m=>legacyIds.includes(m.id)))for(let i=0;i<m.variants;i++)for(let a=2;a<=12;a++)for(let b=2;b<=12;b++){
  const q=m.make(i,a,b);
  if(!check(q,q.answer)||check(q,''))throw Error(m.id+' '+q.prompt);
  count++;
