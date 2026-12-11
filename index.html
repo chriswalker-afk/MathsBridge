@@ -117,7 +117,7 @@ function validProgress(raw,day){
  }
  return out;
 }
-function retentionPlan(m){const offset=Math.floor(Math.random()*variantCount(m));if(m.id==='facts')return [[0,3,4][Math.floor(Math.random()*3)],[1,5][Math.floor(Math.random()*2)],2];if(m.id==='collect')return [0,Math.random()<.5?1:4,Math.random()<.5?2:3];return m.id==='signed'?[[0,1,4,5,6,7,14,15][Math.floor(Math.random()*8)],[2,8,9,10][Math.floor(Math.random()*4)],[3,11,12,13][Math.floor(Math.random()*4)]]:Array.from({length:3},(_,i)=>(i+offset)%variantCount(m));}
+function retentionPlan(m){const offset=Math.floor(Math.random()*variantCount(m));if(m.id==='powersroots')return [Math.random()<.5?0:1,2,Math.random()<.5?3:4];if(m.id==='fdp')return [Math.random()<.5?0:1,Math.random()<.5?2:3,Math.random()<.5?4:5];if(m.id==='facts')return [[0,3,4][Math.floor(Math.random()*3)],[1,5][Math.floor(Math.random()*2)],2];if(m.id==='collect')return [0,Math.random()<.5?1:4,Math.random()<.5?2:3];return m.id==='signed'?[[0,1,4,5,6,7,14,15][Math.floor(Math.random()*8)],[2,8,9,10][Math.floor(Math.random()*4)],[3,11,12,13][Math.floor(Math.random()*4)]]:Array.from({length:3},(_,i)=>(i+offset)%variantCount(m));}
 
 
 const escapeHTML=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -213,7 +213,7 @@ function extraCheck(q,raw){
   return !!a&&!!b&&Number(a[1]||a[4])===Number(b[1])&&(a[2]||a[3])===b[2];
  }
  if(q.type==='choice')return String(raw).trim().toLowerCase()===q.answer.toLowerCase();
- return false;
+ return checkB(q,raw);
 }
 const helpByType={
  list:'Enter the numbers in the requested order, separated by commas.',
@@ -336,6 +336,7 @@ function visualStrip(n,d,kind='strip'){
  return svgWrap('Fraction of '+(kind==='objects'?'a set':'a strip'),n+' selected out of '+d+' equal parts',body,n+' selected; '+d+' in total.',520,90);
 }
 function extensionDiagram(id){
+ if(approvedBIds.includes(id))return bDiagram(id);
  let b='',rect=(x,y,w,h,fill='#78b8b3')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" fill="'+fill+'" stroke="#527078"/>';
  const t=svgText;
  if(id==='place'){
@@ -371,10 +372,191 @@ function extensionDiagram(id){
  return svgWrap('Coefficient and power','Four identical x quantities represent four x; x times x is x squared',b,'A coefficient counts copies being added. A power counts repeated factors.',520,130);
 }
 
+
+/* PR03 — independently generated foundational tranche B. */
+const BQ=(prompt,answer,hint,solution,last,first,wrong='',feedback='',type='number',simplify=false)=>stepQ(prompt,answer,hint,solution,last,first,wrong,feedback,type,simplify);
+const dec=(n,dp=3)=>{const sign=n<0?'−':'';let x=String(Math.abs(n)).padStart(dp+1,'0');return sign+(dp?x.slice(0,-dp)+'.'+x.slice(-dp):x).replace(/(\.\d*?)0+$/,'$1').replace(/\.$/,'')};
+const fixed=(n,dp)=>{let x=String(Math.abs(n)).padStart(dp+1,'0');return (n<0?'−':'')+(dp?x.slice(0,-dp)+'.'+x.slice(-dp):x)};
+const exactDecimal=raw=>{const a=number(raw);return a&&a.form!=='fraction'?a:null};
+const sameRat=(a,b)=>!!a&&!!b&&a.a*b.b===b.a*a.b;
+function checkB(q,raw){
+ if(q.type==='decimal')return sameRat(exactDecimal(raw),exactDecimal(q.answer));
+ if(q.type==='dec-list'){
+  const a=String(raw).split(',').map(exactDecimal),b=q.answer.split(',').map(exactDecimal);
+  return a.length===b.length&&a.every((v,i)=>sameRat(v,b[i]));
+ }
+ if(q.type==='percent'){
+  const parse=x=>{const m=/^(.+?)\s*%$/.exec(String(x).trim());return m?exactDecimal(m[1]):null};
+  return sameRat(parse(raw),parse(q.answer));
+ }
+ if(q.type==='relation')return ['<','=','>'].includes(String(raw).trim())&&String(raw).trim()===q.answer;
+ if(q.type==='equation')return sameRat(number(String(raw).trim().replace(/^x\s*=\s*/i,'')),number(q.answer));
+ return false;
+}
+Object.assign(helpByType,{decimal:'Write a decimal (or a whole number), not a fraction.', 'dec-list':'Write the decimals in order, separated by commas.',percent:'Write the number followed by %, for example 35%.',relation:'Enter one comparison symbol: <, = or >.',equation:'Enter the value of x, e.g. −3 or x = −3.'});
+const fracPairs=[[1,2],[1,4],[3,4],[1,5],[2,5],[3,5],[4,5],[1,8],[3,8],[5,8],[7,8],[1,10],[3,10],[7,10],[9,10],[3,20],[7,20],[13,20],[17,20],[19,20],[3,25],[7,25],[11,25],[17,25],[21,25],[23,25],[9,50],[13,50],[17,50],[23,50],[29,50],[33,50],[37,50],[41,50],[43,50],[47,50]];
+const trancheB=[
+{id:'wholediv',ids:'N07',title:'Dividing whole numbers',domain:'Number',why:'Fractions, measures and decimal division',needs:['place','wholeadd','facts'],variants:5,
+ lesson:'Division shares a total into equal groups or finds the number of groups. Partition a large number into multiples of the divisor, then combine the partial quotients. Any remainder must be smaller than the divisor.',
+ model:'156 ÷ 6 = 120 ÷ 6 + 36 ÷ 6 = 20 + 6 = 26\nCheck: 26 × 6 = 156.\n158 ÷ 6 = 26 remainder 2, because 6 × 26 + 2 = 158.',
+ make:(i,a,b)=>{const d=i===1?10+b%5:2+a%8,q=10*a+b,r=i<2?0:1+b%(d-1),n=d*q+r;
+ const p=10*Math.floor(q/10),k=q-p;
+ if(i<2)return BQ(n+' ÷ '+d,q,'Split '+n+' into multiples of '+d+'.',n+' = '+(d*p)+' + '+(d*k)+'; '+p+' + '+k+' = '+q,p+' + '+k+' = □','First divide '+d*p+' by '+d+'.',q*10,'Check the place value of each partial quotient.');
+ if(i===2)return BQ('Divide '+n+' by '+d+'. Give quotient, remainder.',q+', '+r,'Find the largest multiple of the divisor not exceeding the total.',d+' × '+q+' + '+r+' = '+n,'Subtract '+d*q+' from '+n+'. Give the quotient and remainder.','Find a multiple of '+d+' just below '+n+'.',q+', '+d,'A remainder must be smaller than the divisor.','list');
+ if(i===3)return BQ(n+' students need buses seating '+d+' each. Minimum buses?',q+1,'Every student needs a seat, including the remainder.',q+' full buses and '+r+' students left: '+(q+1)+' buses.',q+' full buses, '+r+' students left. How many buses in total?','Divide '+n+' by '+d+' first.',q,'The remaining students need another bus.');
+ return BQ(n+' counters are packed in groups of '+d+'. How many complete groups?',q,'Count only complete groups.',d+' × '+q+' + '+r+' = '+n+'; there are '+q+' complete groups.',q+' full groups and '+r+' left over. Count the complete groups.','Divide '+n+' by '+d+'.',q+1,'The remainder does not make a complete group.')}
+},
+{id:'hcflcm',ids:'N16',title:'Highest common factor and lowest common multiple',domain:'Number',why:'Fraction simplification, common denominators and algebra',needs:['factors'],variants:4,
+ lesson:'The HCF is the largest positive factor shared by two numbers. The LCM is their smallest positive shared multiple. List factors or multiples systematically; the product is not always the LCM.',
+ model:'Factors of 12: 1, 2, 3, 4, 6, 12\nFactors of 18: 1, 2, 3, 6, 9, 18\nHCF = 6. Multiples of 4: 4, 8, 12, …\nMultiples of 6: 6, 12, … LCM = 12.',
+ make:(i,a,b)=>{const g=2+a%5,x=g*(2+b%5),y=g*(8+(a+b)%5),h=gcd(x,y),l=x*y/h;
+ if(i===0||i===2){const shared=divisors(x).filter(d=>y%d===0);
+ return BQ(i===0?'Find the HCF of '+x+' and '+y+'.':x+' red beads and '+y+' blue beads are shared into the greatest number of identical groups, with no leftovers. How many groups?',h,'List the positive factors shared by both numbers.','Common factors: '+comma(shared)+'. Highest = '+h,'The common factors are '+comma(shared)+'. Select the greatest.','List all factors of '+x+'.',l,'The LCM is a multiple, not a factor.')}
+ return BQ(i===1?'Find the LCM of '+x+' and '+y+'.':'Two lights flash together now, then every '+x+' s and '+y+' s. In how many seconds do they next flash together?',l,'Find the first positive multiple that appears in both lists.',x+' × '+l/x+' = '+y+' × '+l/y+' = '+l+'; no smaller positive common multiple.','Compare multiples of '+x+' and '+y+' until the first match.','Start listing multiples of '+x+'.',x*y===l?h:x*y,'The product may be a common multiple without being the lowest.')}
+},
+{id:'powersroots',ids:'N17 · N18',title:'Squares, cubes and exact roots',domain:'Number',why:'Area, volume, Pythagoras and indices',needs:['facts'],variants:7,
+ lesson:'A square multiplies a number by itself; a cube multiplies three copies. The principal square root is non-negative. A cube root reverses cubing and can be negative.',
+ model:'6² = 6 × 6 = 36\n4³ = 4 × 4 × 4 = 64\n√36 = 6; ∛64 = 4; ∛(−64) = −4.',
+ make:(i,a,b)=>{const n=i===1||i>=4?2+(a+b)%15:a+b-2;
+ if(i===0||i===1){let k=i===0?2:3,prod=n**k;return BQ(n+(k===2?'²':'³'),prod,'Write '+k+' copies of the base as factors.',Array(k).fill(n).join(' × ')+' = '+prod,Array(k).fill(n).join(' × ')+' = □','Write the repeated multiplication.',n*k,'The exponent counts factors, not multiplication by '+k+'.')}
+ if(i===2||i===3||i===4){const k=i===2?2:3,root=i===4?-n:n,power=root**k,prompt=(k===2?'√':'∛')+(power<0?'('+sign(power)+')':power);
+ return BQ(prompt,root,'Which '+(k===2?'non-negative ':'')+'number multiplied by itself '+(k===2?'once':'twice')+' gives the radicand?',Array(k).fill(root<0?'('+sign(root)+')':root).join(' × ')+' = '+sign(power),'Find the number whose '+(k===2?'square':'cube')+' equals '+sign(power)+'.','Reverse '+(k===2?'squaring':'cubing')+'.',i===2?-root:power/k,'A root reverses a power; it does not mean divide by the index. '+(i===2?'The principal square root is non-negative.':''))}
+ if(i===5)return BQ('A square has area '+n*n+' cm². Find its side length (cm).',n,'Area = side × side.','√'+n*n+' = '+n,'Find √'+n*n+'.','Use the square area formula.',n*n/2,'Find the square root, not half the area.');
+ return BQ('A cube has volume '+n**3+' cm³. Find its edge length (cm).',n,'Volume = edge × edge × edge.','∛'+n**3+' = '+n,'Find ∛'+n**3+'.','Use the cube volume formula.',n**3/3,'Find the cube root, not a third of the volume.')}
+},
+{id:'decimalplace',ids:'F01',title:'Decimal place value and ordering',domain:'Fractions',why:'Decimal arithmetic, measures and percentages',needs:['place'],variants:5,
+ lesson:'Digits to the right of the decimal point represent tenths, hundredths and thousandths. Trailing zeros do not change a decimal value. Compare corresponding places from left to right.',
+ model:'0.407 = 4/10 + 7/1000\n0.4 = 0.40 = 0.400\n0.407 > 0.397 because 4 tenths > 3 tenths.',
+ make:(i,a,b)=>{const u=a%9+1,t=b%9+1,h=(a+b)%9+1,k=a%5;
+ if(i===0||i===1){let n=k*1000+u*100+t*10+h,pos=i===0?1:2,digit=i===0?u:t;return BQ('What is the value of the '+(i===0?'tenths':'hundredths')+' digit in '+fixed(n,3)+'?',dec(digit*10**(3-pos),3),'Read the position, not just the digit.',digit+' × '+dec(10**(3-pos),3)+' = '+dec(digit*10**(3-pos),3),'The digit is '+digit+'. Multiply by '+dec(10**(3-pos),3)+'.','Locate the '+(i===0?'tenths':'hundredths')+' column.',digit,'The digit alone is not its place value.','decimal')}
+ if(i===2){let x=k*1000+u*100,y=x-1;return BQ('Compare '+fixed(x,3)+' and '+fixed(y,3)+'. Enter <, = or >.','>','Compare tenths before hundredths and thousandths.',fixed(x,3)+' > '+fixed(y,3),'Compare the first unequal digit.','Align the decimal points.','<','More decimal digits do not mean a larger value.','relation')}
+ if(i===3){let x=k*10+u;return BQ('Compare '+fixed(x,1)+' and '+fixed(x*100,3)+'. Enter <, = or >.','=','Trailing zeros do not change the value.',fixed(x,1)+' = '+fixed(x*100,3),'The extra zeros add nothing.','Write both to three decimal places.','<','Trailing zeros do not change the value.','relation')}
+ let nums=[k*1000+u*100+1,k*1000+u*100,k*1000+u*100-1];let order=nums.slice().sort((x,y)=>x-y);if(b%2===0)order.reverse();
+ return BQ('Put '+comma(nums.map(x=>dec(x,3)))+' in '+(b%2===0?'descending':'ascending')+' order.',comma(order.map(x=>dec(x,3))),'Write all values to three decimal places.',comma(order.map(x=>fixed(x,3))),'First value: '+dec(order[0],3)+'. Complete the ordered list.','Compare the first unequal place.',comma(order.slice().reverse().map(x=>dec(x,3))),'Check the requested direction, comparing place values.','dec-list')}
+},
+{id:'decimaladd',ids:'F02',title:'Adding and subtracting decimals',domain:'Fractions',why:'Measures, money and further decimal calculations',needs:['decimalplace','wholeadd'],variants:4,
+ lesson:'Align decimal points, not final digits. Append zeros to show matching place values. Add or subtract using exchanges in those columns.',
+ model:'3.4 + 0.85 = 3.40 + 0.85 = 4.25\n5.02 − 1.7 = 5.02 − 1.70 = 3.32.',
+ make:(i,a,b)=>{const x=i<2?1000*a+100*(b%8+1):1000*a+10*(b%8+1),y=i<2?100*b+10*(a%8+1):100*b+1+a%8,sub=i%2===1;
+ const u=sub?Math.max(x,y):x,v=sub?Math.min(x,y):y,ans=sub?u-v:u+v,op=sub?' − ':' + ';
+ return BQ(dec(u)+op+dec(v),dec(ans),'Align decimal points and write both to three decimal places.',fixed(u,3)+op+fixed(v,3)+' = '+dec(ans),fixed(u,3)+op+fixed(v,3)+' = □','Write '+dec(u)+' as '+fixed(u,3)+' before calculating.',dec(sub?u-Math.floor(v/10):u+Math.floor(v/10)),'Align decimal points, not the final digits.','decimal')}
+},
+{id:'decimaldiv',ids:'F04',title:'Dividing decimals by whole numbers',domain:'Fractions',why:'Fraction-to-decimal conversion and rates',needs:['decimalplace','wholediv'],variants:4,
+ lesson:'Keep each digit in its place-value column during division. A decimal quotient may have more decimal places than the dividend. Append zeros when needed, then check by multiplying.',
+ model:'4.8 ÷ 3 = 1.6 because 1.6 × 3 = 4.8\n3 ÷ 4 = 0.75 because 0.75 × 4 = 3\n0.84 ÷ 7 = 0.12.',
+ make:(i,a,b)=>{const d=i===1?[2,4,5,8][a%4]:2+a%8,ans=i===0?10*(10*a+b):i===1?125*(1+b%8):i===2?10+b:100*(a%5)+b,top=d*ans;
+ return BQ(dec(top)+' ÷ '+d,dec(ans),'Share each place value equally; append zeros if needed.',dec(ans)+' × '+d+' = '+dec(top),dec(top)+' ÷ '+d+' = □; check by multiplication.','Write '+dec(top)+' as '+fixed(top,3)+' and divide by '+d+'.',dec(ans*10),'Check the position of the decimal point.','decimal')}
+},
+{id:'fractionamount',ids:'F12',title:'Finding a fraction of an amount',domain:'Fractions',why:'Percentages, ratio and probability',needs:['fractionmeaning','facts'],variants:4,
+ lesson:'Divide the whole amount by the denominator to find one equal part. Multiply that part by the numerator to find the selected parts.',
+ model:'3/5 of 40 = 3 × (40 ÷ 5) = 3 × 8 = 24\n1/4 of 28 = 7.',
+ make:(i,a,b)=>{const d=3+a%8,n=i===0?1:i===3?d+1:2+b%(d-2),unit=b+2,total=d*unit,ans=n*unit;
+ return BQ(i===2?'A collection contains '+total+' objects. Find '+n+'/'+d+' of the collection.':'Find '+n+'/'+d+' of '+total+'.',ans,'Divide by the denominator first.',total+' ÷ '+d+' = '+unit+'; '+unit+' × '+n+' = '+ans,unit+' × '+n+' = □','Find one '+d+'th: '+total+' ÷ '+d+'.',Number.isInteger(total/n*d)?total/n*d:'','Divide by the denominator, then multiply by the numerator.')}
+},
+{id:'fractodecimal',ids:'F16',title:'Converting fractions to decimals',domain:'Fractions',why:'FDP equivalence, probability and ratio',needs:['decimalplace','fractionmeaning','decimaldiv'],variants:4,
+ lesson:'A fraction means its numerator divided by its denominator. If the denominator is a factor of 10, 100 or 1000, equivalent fractions give an exact terminating decimal. Otherwise use division; this module uses terminating examples only.',
+ model:'3/4 = 75/100 = 0.75\n3/8 = 3 ÷ 8 = 0.375\n7/5 = 7 ÷ 5 = 1.4.',
+ make:(i,a,b)=>{let [n,d]=fracPairs[(a*11+b+i*7)%fracPairs.length];if(i===2)n+=d;if(i===3){d=100;n=3*a+b}
+ const x=n*1000/d,ans=dec(x);
+ return BQ('Write '+n+'/'+d+' as a decimal.',ans,'Divide the numerator by the denominator, or use thousandths.',n+'/'+d+' = '+n+' ÷ '+d+' = '+ans,n+' ÷ '+d+' = □','Rewrite the fraction with denominator 100 or 1000, if helpful.',n+'.'+d,'A fraction bar means division, not a decimal point.','decimal')}
+},
+{id:'fdp',ids:'F17',title:'Fraction, decimal and percentage equivalence',domain:'Fractions',why:'Percentage calculations, probability and proportion',needs:['fractodecimal','equiv','facts','simplifyfrac'],variants:6,
+ lesson:'Percent means per hundred. Multiply a decimal by 100 to get its percentage number. Divide a percentage number by 100 to get its decimal. For fractions, preserve the value and simplify when asked.',
+ model:'3/5 = 0.6 = 60%\n35% = 35/100 = 7/20\n0.375 = 37.5%.',
+ make:(i,a,b)=>{let [n,d]=fracPairs[(a*13+b+i*5)%fracPairs.length],th=n*1000/d,decimal=dec(th),percent=dec(th,1)+'%',f=frac(n,d),source,answer,type,sim=false,method,wrong;
+ if(i===0){source=f;answer=decimal;type='decimal';method=n+' ÷ '+d;wrong=n+'.'+d}
+ if(i===1){source=f;answer=percent;type='percent';method=decimal+' × 100';wrong=decimal+'%'}
+ if(i===2){source=decimal;answer=percent;type='percent';method=decimal+' × 100';wrong=decimal+'%'}
+ if(i===3){source=percent;answer=decimal;type='decimal';method=dec(th,1)+' ÷ 100';wrong=dec(th,1)}
+ if(i===4){source=decimal;answer=f;type='number';sim=true;method=th+'/1000';wrong=th+'/1000'}
+ if(i===5){source=percent;answer=f;type='number';sim=true;method=th+'/1000';wrong=th+'/1000'}
+ return BQ('Write '+source+' as '+(type==='percent'?'a percentage':type==='decimal'?'a decimal':'a fraction in simplest form')+'.',answer,'Percent means per hundred. Keep the value unchanged.',source+' = '+answer+'; use '+method,method+(sim?' — simplify fully.':' = □'),'Choose the conversion rule first.',wrong,sim?'The value is equivalent, but simplify the fraction fully.':'Check whether to multiply or divide by 100; keep the value unchanged.',type,sim)}
+},
+{id:'equality',ids:'A05',title:'Equality and inverse operations',domain:'Algebra',why:'Solving equations and rearranging formulae',needs:['wholeadd','facts'],variants:6,
+ lesson:'An equals sign says both sides have the same value. An inverse operation undoes an operation: addition and subtraction are inverses, and multiplication and division are inverses.',
+ model:'8 + 5 = 9 + 4 (both sides equal 13)\nIf □ + 5 = 13, subtract 5 from both sides.\nIf 4 × □ = 28, divide both sides by 4.',
+ make:(i,a,b)=>{const c=a+b;
+ if(i===0)return BQ(a+' + '+b+' = '+(a+1)+' + □',b-1,'Both sides must have the same total.',c+' − '+(a+1)+' = '+(b-1),c+' − '+(a+1)+' = □','Find the left-hand total.',c,'The equals sign means both sides balance, not that the box is the total.');
+ if(i===1)return BQ('□ − '+b+' = '+a,c,'Undo subtraction with addition.',a+' + '+b+' = '+c,a+' + '+b+' = □','Add '+b+' to both sides.',a-b,'Undo subtraction by adding.');
+ if(i===2)return BQ(a+' × □ = '+a*b,b,'Undo multiplication with division.',a*b+' ÷ '+a+' = '+b,a*b+' ÷ '+a+' = □','Divide both sides by '+a+'.',a*a*b,'Undo multiplication with division.');
+ if(i===3)return BQ(a+' = □ ÷ '+b,a*b,'Undo division with multiplication.',a+' × '+b+' = '+a*b,a+' × '+b+' = □','Multiply both sides by '+b+'.',a+b,'Undo division with multiplication.');
+ if(i===4){const op=b%2?'add':'subtract',answer=op==='add'?'subtract':'add';return BQ('What operation undoes '+op+' '+a+'? Enter add or subtract.',answer,'Use the opposite operation.',op+' is undone by '+answer,'Use the inverse of '+op+'.','Think about reversing a number-line move.',op,'An inverse operation undoes the original operation.','choice')}
+ const op=b%2?'multiply':'divide',answer=op==='multiply'?'divide':'multiply';return BQ('What operation undoes '+op+' by '+a+'? Enter multiply or divide.',answer,'Use the inverse operation.',op+' is undone by '+answer,'Use the inverse of '+op+'.','Think of a multiplication and division fact family.',op,'Multiplication and division are inverses.','choice')}
+},
+{id:'onestep',ids:'A06',title:'Solving one-step linear equations',domain:'Algebra',why:'Two-step equations, formulae and inequalities',needs:['notation','equality','signed'],variants:8,
+ lesson:'Keep the equation balanced by doing the same inverse operation to both sides. Isolate x, then substitute the result to check that both sides have equal value.',
+ model:'x + 7 = 12 → x = 12 − 7 = 5\nx − 4 = −9 → x = −9 + 4 = −5\n3x = −18 → x = −6\nx/4 = 3 → x = 12.',
+ make:(i,a,b)=>{const x=i%2===1?-b:b,k=a%8+2,t=i===0||i===1?x+k:i===2||i===3?x-k:i===4||i===5?k*x:x,group=Math.floor(i/2);
+ let prompt,work,answer,first,wrong;
+ if(group===0){prompt='x + '+k+' = '+sign(t);work=sign(t)+' − '+k;answer=x;first='Subtract '+k+' from both sides.';wrong=t+k}
+ if(group===1){prompt='x − '+k+' = '+sign(t);work=sign(t)+' + '+k;answer=x;first='Add '+k+' to both sides.';wrong=t-k}
+ if(group===2){prompt=k+'x = '+sign(t);work=sign(t)+' ÷ '+k;answer=x;first='Divide both sides by '+k+'.';wrong=t*k}
+ if(group===3){prompt='x/'+k+' = '+sign(t);work=sign(t)+' × '+k;answer=t*k;first='Multiply both sides by '+k+'.';wrong=t/k}
+ return BQ('Solve '+prompt+'.',answer,first,'x = '+work+' = '+sign(answer),'x = '+work+' = □',first,wrong,'Use the inverse operation on both sides, then check by substitution.','equation')}
+}
+];
+for(const m of trancheB){
+ modules.push(m);
+ coverage[m.id]={extra:0,diagnostic:({wholediv:[0,2,3],hcflcm:[0,1],powersroots:[0,1,2,3],decimalplace:[0,2,3],decimaladd:[0,1],decimaldiv:[0,1],fractionamount:[0,1],fractodecimal:[0,2],fdp:[1,3,5],equality:[0,2,4],onestep:[0,2,4,6]})[m.id]};
+}
+const approvedBIds=trancheB.map(m=>m.id);
+function bDiagram(id){
+ let b='',rect=(x,y,w,h,fill='#78b8b3')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="2" fill="'+fill+'" stroke="#527078"/>';
+ const t=svgText;
+ const arrow=(x,y,x2,y2)=>'<path d="M '+x+' '+y+' L '+x2+' '+y2+'" stroke="#183044" stroke-width="2" fill="none"/>';
+ if(id==='wholediv'||id==='fractionamount'){
+  const d=id==='wholediv'?6:5,n=id==='wholediv'?6:3,unit=id==='wholediv'?26:8,total=d*unit,part=440/d;
+  for(let i=0;i<d;i++)b+=rect(40+i*part,48,part,48,i<n?'#78b8b3':'#fff')+t(40+(i+.5)*part,78,String(unit));
+  b+=t(260,30,'Total = '+total)+t(260,124,id==='wholediv'?'156 ÷ 6 = 26':'3 × 8 = 24');
+  return svgWrap('Equal-group bar model','A total of '+total+' is partitioned into '+d+' equal groups of '+unit,b,id==='wholediv'?'The quotient is the size of each equal group.':'Divide into five equal parts, then select three.',520,144);
+ }
+ if(id==='hcflcm'){
+  b+=t(260,18,'Common factors of 12 and 18')+t(260,44,'1, 2, 3, 6  →  HCF = 6');
+  for(let [j,d] of [4,6].entries()){
+   const y=85+j*50;b+=t(28,y+4,String(d),'small')+arrow(55,y,475,y);
+   for(let k=0;k<=12;k+=d){let x=55+k*34;b+='<circle cx="'+x+'" cy="'+y+'" r="5" fill="'+(k===12?'#d69a31':'#0e7777')+'"/>'+t(x,y+21,String(k),'small')}
+  }
+  b+='<path d="M 463 85 V 135" stroke="#d69a31" stroke-width="2" stroke-dasharray="4 3"/>'+t(260,179,'First shared positive multiple: 12');
+  return svgWrap('Factors and aligned multiples','Largest common factor of twelve and eighteen is six; first shared positive multiple of four and six is twelve',b,'Find the highest shared factor or the lowest positive shared multiple.',520,194);
+ }
+ if(id==='powersroots'){
+  for(let i=0;i<6;i++)for(let j=0;j<6;j++)b+=rect(38+j*22,35+i*22,20,20);
+  for(let k=2;k>=0;k--)for(let i=0;i<4;i++)for(let j=0;j<4;j++)b+=rect(296+j*25+k*13,45+i*25-k*13,23,23,k===0?'#78b8b3':'#f0d197');
+  // Four layers (schematic stack) are separately labelled; the drawing does not imply visible cells equal total.
+  b+=t(104,187,'6 × 6 = 36')+t(372,160,'4 × 4 per layer')+t(372,183,'4 layers = 64 cubes');
+  // Fourth layer is explicit in the labelled stacked layers; redraw as four separated mini-arrays.
+  let layers='';for(let k=0;k<4;k++){let ox=262+(k%2)*114,oy=24+Math.floor(k/2)*80;for(let i=0;i<4;i++)for(let j=0;j<4;j++)layers+=rect(ox+j*14,oy+i*14,12,12,k%2?'#f0d197':'#78b8b3');layers+=t(ox+27,oy+68,'Layer '+(k+1),'small')}
+  b=b.slice(0,b.indexOf('<rect x="322"'))||b; // use fresh square and separated layers below
+  b='';for(let i=0;i<6;i++)for(let j=0;j<6;j++)b+=rect(35+j*25,40+i*25,23,23);
+  b+=layers+t(104,211,'6² = 36')+t(375,211,'4³ = 64');
+  return svgWrap('Square and cube arrays','Six rows of six cells; four separate layers of sixteen cells each',b,'Squares have two equal factors; cubes have three. Roots reverse these operations.',520,230);
+ }
+ if(id==='decimalplace'||id==='decimaladd'||id==='decimaldiv'){
+  const cols=['Ones','Tenths','Hundredths','Thousandths'];
+  const rows=id==='decimalplace'?[['0','4','0','7']]:id==='decimaladd'?[['3','4','0','0'],['0','8','5','0'],['4','2','5','0']]:[['4','8','0','0'],['1','6','0','0']];
+  for(let j=0;j<4;j++)b+=t(92+j*117,19,cols[j],'small');
+  for(let i=0;i<rows.length;i++)for(let j=0;j<4;j++)b+=rect(36+j*117,30+i*42,112,37,j===1?'#f0d197':'#eaf3f2')+t(92+j*117,54+i*42,rows[i][j]);
+  const y=30+rows.length*42;b+=t(260,y+23,id==='decimalplace'?'0.407 = 4 tenths + 7 thousandths':id==='decimaladd'?'3.40 + 0.85 = 4.25':'4.8 ÷ 3 = 1.6');
+  return svgWrap('Decimal place-value columns','Digits of the example arranged in matching place-value columns',b,'The decimal point sits between ones and tenths. Keep each digit in its correct column.',520,y+39);
+ }
+ if(id==='fractodecimal'||id==='fdp'){
+  for(let i=0;i<100;i++)b+=rect(30+(i%10)*17,14+Math.floor(i/10)*17,16,16,i<75?'#78b8b3':'#fff');
+  b+=t(350,47,'3/4 = 75/100')+t(350,95,'0.75')+t(350,143,'75%');
+  return svgWrap('Hundred-square equivalence','Seventy-five of one hundred cells are shaded, representing three quarters, zero point seven five and seventy-five percent',b,'All three notations describe the same shaded proportion.',520,198);
+ }
+ // Equality is represented by two equal totals, with explicit labels rather than physical scale geometry.
+ const equation=id==='equality'?['8 + 5','9 + 4','13 = 13']:['x + 7','12','x = 12 − 7 = 5'];
+ b+=rect(40,38,186,50,'#78b8b3')+rect(294,38,186,50,'#f0d197')+t(133,70,equation[0])+t(387,70,equation[1])+t(260,70,'=')+arrow(133,93,133,116)+arrow(387,93,387,116);
+ if(id==='onestep')b+=t(133,140,'Subtract 7')+t(387,140,'Subtract 7');
+ else b+=t(133,140,'Total 13')+t(387,140,'Total 13');
+ b+=t(260,172,equation[2]);
+ return svgWrap('Equality balance model','Both expressions have equal value; an inverse operation is applied to both sides when solving',b,'Keep both sides equal. Use the same inverse operation on both sides.',520,190);
+}
+
 const key='mathsbridge-pilot-v1';let progress={},storageWarning=false;try{progress=validProgress(JSON.parse(localStorage.getItem(key)||'{}'),today())}catch{storageWarning=true};const app=document.getElementById('app');let active=null,phase='',qs=[],idx=0,results=[],locked=false,guidedHint=false,year=7;let originalPlan=[],baseLength=0,recheckAdded=false;let used=new Set();
 function save(){try{localStorage.setItem(key,JSON.stringify(progress))}catch{storageWarning=true}showStorageWarning()}function showStorageWarning(){document.getElementById('storage-warning')?.remove();if(storageWarning){let p=document.createElement('p');p.id='storage-warning';p.className='feedback';p.setAttribute('role','alert');p.textContent='Browser storage unavailable. Return to the library and export your progress before leaving.';app.prepend(p)}}
 function status(m){return progress[m.id]?.status||'Not yet checked'}
-function home(){active=null;app.innerHTML='<div class="tag">Independent learning · Pilot</div><h1>Ready for your next lesson?</h1><p>Choose a skill. Start with a short check or learn it from the beginning. Use paper for your working, without a calculator for these pilot skills. There is no timer.</p><p class="muted">Shared skills for Years 7–9 · foundational library</p><p id="notice" role="status"></p><div id="cards"></div><div class="controls report-controls"><button id="export">Export progress</button><button id="print">Print progress</button><label>Import progress <input type="file" id="import" accept=".json,application/json"></label></div>';for(const domain of ['Number','Fractions','Algebra']){const section=document.createElement('section');section.className='domain';section.innerHTML='<h2>'+domain+'</h2><div class="grid"></div>';document.getElementById('cards').append(section);for(let m of modules.filter(m=>domainOf(m)===domain)){let card=document.createElement('section');card.className='card';card.dataset.module=m.id;card.innerHTML='<span class="tag">'+m.ids+'</span><h2>'+m.title+'</h2><p class="muted">'+m.why+'</p><p class="state">'+status(m)+'</p>';let btn=document.createElement('button');btn.textContent='Open module';btn.onclick=()=>open(m);card.append(btn);section.querySelector('.grid').append(card)}}showStorageWarning();document.getElementById('export').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify({version:1,progress},null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='maths-bridge-progress.json';a.click();URL.revokeObjectURL(url)};document.getElementById('print').onclick=()=>window.print();document.getElementById('import').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());progress=importProgress(d,today());save();home();document.getElementById('notice').textContent='Progress imported.'}catch{document.getElementById('notice').textContent='This is not a valid Maths Bridge progress file.'}}}
+function home(){active=null;app.innerHTML='<div class="tag">Independent learning · Pilot</div><h1>Ready for your next lesson?</h1><p>Choose a skill. Start with a short check or learn it from the beginning. Use paper for your working, without a calculator for these pilot skills. There is no timer.</p><p class="muted">Shared skills for Years 7–9 · core prerequisite library</p><p id="notice" role="status"></p><div id="cards"></div><div class="controls report-controls"><button id="export">Export progress</button><button id="print">Print progress</button><label>Import progress <input type="file" id="import" accept=".json,application/json"></label></div>';for(const domain of ['Number','Fractions','Algebra']){const section=document.createElement('section');section.className='domain';section.innerHTML='<h2>'+(domain==='Fractions'?'Fractions, decimals & percentages':domain)+'</h2><div class="grid"></div>';document.getElementById('cards').append(section);for(let m of modules.filter(m=>domainOf(m)===domain)){let card=document.createElement('section');card.className='card';card.dataset.module=m.id;card.innerHTML='<span class="tag">'+m.ids+'</span><h2>'+m.title+'</h2><p class="muted">'+m.why+'</p><p class="state">'+status(m)+'</p>';let btn=document.createElement('button');btn.textContent='Open module';btn.onclick=()=>open(m);card.append(btn);section.querySelector('.grid').append(card)}}showStorageWarning();document.getElementById('export').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify({version:1,progress},null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='maths-bridge-progress.json';a.click();URL.revokeObjectURL(url)};document.getElementById('print').onclick=()=>window.print();document.getElementById('import').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());progress=importProgress(d,today());save();home();document.getElementById('notice').textContent='Progress imported.'}catch{document.getElementById('notice').textContent='This is not a valid Maths Bridge progress file.'}}}
 function shell(title,body){app.innerHTML='<button id="home">← Skills library</button><p class="tag">'+active.ids+' · '+phase+'</p><h1>'+title+'</h1><article>'+body+'</article>';document.getElementById('home').onclick=home;showStorageWarning()}
 function today(){let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function open(m){active=m;phase='Overview';shell(m.title,'<p>Useful for: '+m.why+'.</p><p class="muted">Use paper if helpful. This is a non-calculator skill. Mastery checks include all essential variations ('+masteryPlan(m).length+' questions plus any rechecks).</p><p>Current status: <b>'+status(m)+'</b></p><div class="controls"><button class="primary" id="screen">Start diagnostic</button><button id="learn">Learn this skill</button><button id="master">Mastery check</button><button id="retain">Later retrieval</button></div><p id="recommend"></p>');document.getElementById('screen').onclick=()=>start('Diagnostic');document.getElementById('learn').onclick=learn;document.getElementById('master').onclick=()=>start('Mastery');let r=document.getElementById('retain');r.disabled=!['Secure','Retained'].includes(status(m))||progress[m.id].date>=today();r.onclick=()=>start('Retrieval');let needs=(m.needs||[]).map(id=>modules.find(x=>x.id===id)).filter(x=>!['Secure','Retained'].includes(status(x)));for(let n of needs){let b=document.createElement('button');b.textContent='Review '+n.title;b.onclick=()=>open(n);document.getElementById('recommend').append(b)}}
