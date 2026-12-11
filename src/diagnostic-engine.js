@@ -41,7 +41,8 @@ const diagSignature=p=>p?diagHash(JSON.stringify([p.status,p.date,p.standard,p.p
 const diagSecure=p=>!!p&&['Secure','Retained'].includes(p.status);
 const diagDay=(x,day)=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&x<=day&&!Number.isNaN(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const diagRecordStatus=p=>p&&['Learning','Developing','Provisionally ready','Secure','Retained'].includes(p.status);
-const diagBudget=s=>s.mode==='broad'?30:12;
+const diagInitialBudget=s=>s.mode==='broad'?30:12;
+const diagBudget=s=>diagInitialBudget(s)+12*(s.followups||[]).length;
 const diagGoals=s=>s.mode==='broad'?diagRoots:[s.goal];
 function diagClosure(roots,catalog=diagCatalog){
  const known=new Set(),missing=new Set();
@@ -53,7 +54,7 @@ function diagNew(mode,goal,seed,day,progress={}){
  if(!['broad','target'].includes(mode)||(mode==='target'&&!diagOwn(diagCatalog,goal)))throw Error('Unknown diagnostic goal');
  const prior={},excluded=new Set();
  for(let m of modules){const p=progress[m.id];if(diagRecordStatus(p)){prior[m.id]={status:p.status,date:p.date};for(let prompt of p.prompts||[])excluded.add(prompt)}}
- return {version:diagVersion,matrix:diagMatrix,mode,goal:mode==='target'?goal:null,seed:seed>>>0,date:day,prior,excluded:[...excluded],events:[],reassessed:{}};
+ return {version:diagVersion,matrix:diagMatrix,mode,goal:mode==='target'?goal:null,seed:seed>>>0,date:day,prior,excluded:[...excluded],events:[],reassessed:{},followups:[]};
 }
 function diagItem(id,catalog=diagCatalog){
  const m=/^([NFA]\d\d):(\d{1,2}):(\d{1,2}):(\d{1,2})$/.exec(id);
@@ -109,6 +110,15 @@ function diagNext(s){
  const ids=[...dist.keys()].filter(id=>diagNeedsProbe(obs[id])).sort((a,b)=>dist.get(a)-dist.get(b)||influence(b)-influence(a)||a.localeCompare(b));
  for(let id of ids){const item=diagPick(s,id,obs,used);if(item)return item}return null;
 }
+function diagCanFollowup(s){
+ if(s.events.length!==diagBudget(s)||s.followups.length>=2)return false;
+ const candidate={...s,followups:[...s.followups,s.events.length]};
+ return !!diagNext(candidate);
+}
+function diagFollowup(s){
+ if(!diagCanFollowup(s))throw Error('No further diagnostic block is available');
+ s.followups.push(s.events.length);return s;
+}
 function diagAppend(s,id,raw,skip,day){
  const item=diagNext(s);if(!item||item.id!==id)throw Error('Not the current diagnostic question');
  const response=skip?null:String(raw).trim();
@@ -127,6 +137,7 @@ function diagValid(raw,day){
  if(!raw||raw.version!==diagVersion||raw.matrix!==diagMatrix||!['broad','target'].includes(raw.mode)||!Number.isInteger(raw.seed)||raw.seed<0||raw.seed>4294967295||!diagDay(raw.date,day))throw Error('Invalid diagnostic session');
  if(raw.mode==='broad'?raw.goal!==null:!diagOwn(diagCatalog,raw.goal))throw Error('Invalid goal');
  if(!Array.isArray(raw.excluded)||raw.excluded.length>2700||raw.excluded.some(p=>typeof p!=='string'||p.length>150)||new Set(raw.excluded).size!==raw.excluded.length)throw Error('Invalid excluded items');
+ if(!Array.isArray(raw.followups)||raw.followups.length>2||raw.followups.some((n,i)=>n!==diagInitialBudget(raw)+12*i||n>raw.events?.length))throw Error('Invalid follow-up blocks');
  if(!raw.prior||typeof raw.prior!=='object'||Array.isArray(raw.prior)||!raw.reassessed||typeof raw.reassessed!=='object'||Array.isArray(raw.reassessed)||!Array.isArray(raw.events)||raw.events.length>diagBudget(raw))throw Error('Invalid evidence');
  const clean=diagNew(raw.mode,raw.goal,raw.seed,raw.date);clean.excluded=raw.excluded.slice();
  for(let [id,p] of Object.entries(raw.prior)){
@@ -134,11 +145,14 @@ function diagValid(raw,day){
   clean.prior[id]={status:p.status,date:p.date};
  }
  for(let e of raw.events){
+  if(raw.followups.includes(clean.events.length))diagFollowup(clean);
   if(!e||!diagDay(e.date,day)||typeof e.id!=='string'||!['correct','incorrect','skipped'].includes(e.outcome))throw Error('Invalid attempt');
   if(e.outcome==='skipped'){if(e.response!==null)throw Error('Invalid skip')}
   else if(typeof e.response!=='string'||!e.response.trim()||e.response.length>120||e.response!==e.response.trim())throw Error('Invalid answer');
   if(diagAppend(clean,e.id,e.response,e.outcome==='skipped',e.date)!==e.outcome)throw Error('Answer evidence does not match marking');
  }
+ if(raw.followups.includes(clean.events.length))diagFollowup(clean);
+ if(clean.followups.length!==raw.followups.length)throw Error('Invalid follow-up history');
  for(let [id,p] of Object.entries(raw.reassessed)){
   if(!modules.some(m=>m.id===id)||!p||!Number.isInteger(p.after)||p.after<1||p.after>clean.events.length||typeof p.signature!=='string'||!/^[0-9a-f]{1,8}$/.test(p.signature))throw Error('Invalid reassessment');
   const relevant=clean.events.map((e,i)=>({module:diagCatalog[diagItem(e.id).skill].module,i})).filter(e=>e.module===id);
@@ -170,5 +184,5 @@ function diagReview(s,progress={},catalog=diagCatalog){
  const checks=[...new Set(pathway.flatMap(p=>p.waiting).filter(id=>diagOwn(catalog,id)&&!gaps.has(id)&&!rows[id]?.ready))].sort();
  const notChecked=Object.values(rows).filter(r=>!r.events.length).map(r=>r.id);
  const incomplete=Object.values(rows).filter(r=>r.events.length&&diagNeedsProbe(r.events)).map(r=>r.id);
- return {rows,pathway,checks,missing:[...missing].sort(),notChecked,incomplete,unsupported:diagFullCount-Object.keys(diagCatalog).length,budgetReached:s.events.length>=diagBudget(s),pending:!!diagNext(s)};
+ return {rows,pathway,checks,missing:[...missing].sort(),notChecked,incomplete,unsupported:diagFullCount-Object.keys(diagCatalog).length,budgetReached:s.events.length>=diagBudget(s),pending:!!diagNext(s),canFollowup:diagCanFollowup(s)};
 }
