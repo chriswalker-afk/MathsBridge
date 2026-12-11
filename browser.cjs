@@ -97,6 +97,10 @@ async function run(){
    // Import into a clean local store, then re-read after reload.
    await page.evaluate(()=>localStorage.clear());await page.reload();
    assert.equal(await page.locator('.state').filter({hasText:'Not yet checked'}).count(),ids.length);
+   const inheritedExport={version:data.version,progress:Object.fromEntries(Object.entries(data.progress).filter(([id])=>inheritedIds.includes(id)))};
+   await page.locator('#import').setInputFiles({name:'pr02-progress.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(inheritedExport))});
+   await page.waitForFunction(n=>[...document.querySelectorAll('.state')].filter(x=>x.textContent==='Secure').length===n,inheritedIds.length);
+   assert.equal(await page.locator('.state').filter({hasText:'Not yet checked'}).count(),ids.length-inheritedIds.length);
    await page.locator('#import').setInputFiles(exportFile);
    await page.waitForFunction(n=>document.querySelectorAll('.state').length===n&&[...document.querySelectorAll('.state')].every(x=>x.textContent==='Secure'),ids.length);
    await page.reload();assert.equal(await page.locator('.state').filter({hasText:'Secure'}).count(),ids.length);
