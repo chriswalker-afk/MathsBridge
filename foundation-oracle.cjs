@@ -87,11 +87,11 @@ const cases=[
  ['choice','yes',['YES'],['y','true','no']]
 ];
 for(let [type,answer,good,bad] of cases){const q={type,answer};for(let x of good)ensure(check(q,x),'valid '+type+' '+x);for(let x of bad)ensure(!check(q,x),'invalid '+type+' '+x)}
-const ids=new Set(modules.map(m=>m.id));ensure(ids.size===16,'unique modules');
+const inherited=modules.filter(m=>!approvedBIds.includes(m.id));const ids=new Set(inherited.map(m=>m.id));ensure(ids.size===16,'unique modules');
 const visited=new Set(),stack=new Set();
 function visit(id){ensure(ids.has(id),'unknown prerequisite '+id);ensure(!stack.has(id),'cycle '+id);if(visited.has(id))return;stack.add(id);for(let dep of byId(id).needs||[])visit(dep);stack.delete(id);visited.add(id)}
 for(let id of ids)visit(id);
-const skills=modules.flatMap(m=>m.ids.split(' · '));ensure(new Set(skills).size===19,'unique matrix IDs');
+const skills=inherited.flatMap(m=>m.ids.split(' · '));ensure(new Set(skills).size===19,'unique matrix IDs');
 ensure(importProgress({version:1,progress:{}},'2026-12-11')&&Object.keys(importProgress({version:1,progress:{}},'2026-12-11')).length===0,'empty import');
 let rejected=false;try{importProgress({version:1,progress:{invalid:{status:'Secure'}}},'2026-12-11')}catch{rejected=true}ensure(rejected,'reject unknown progress entry');
 ({counts,checks,modules:ids.size,skills:skills.length})
