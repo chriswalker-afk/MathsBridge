@@ -64,12 +64,12 @@ function diagItem(id,catalog=diagCatalog){
 }
 const diagPools=new Map();
 function diagPool(skill,v){
- const key=skill+':'+v;
- if(!diagPools.has(key)){
+ const poolKey=skill+':'+v;
+ if(!diagPools.has(poolKey)){
   const items=new Map();for(let a=2;a<=12;a++)for(let b=2;b<=12;b++){const item=diagItem([skill,v,a,b].join(':'));if(item&&!items.has(item.q.prompt))items.set(item.q.prompt,item)}
-  diagPools.set(key,[...items.values()]);
+  diagPools.set(poolKey,[...items.values()]);
  }
- return diagPools.get(key);
+ return diagPools.get(poolKey);
 }
 function diagObservations(s){
  const by={};for(let e of s.events){const item=diagItem(e.id);if(!item)throw Error('Invalid item');(by[item.skill]||=[]).push({...e,item})}return by;
