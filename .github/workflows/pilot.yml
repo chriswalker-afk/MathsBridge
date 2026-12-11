@@ -1,5 +1,7 @@
 name: Pilot checks
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   maths:
     runs-on: ubuntu-latest
@@ -9,3 +11,27 @@ jobs:
         with:
           node-version: '22'
       - run: node test.cjs
+      - run: node oracle.cjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.51.1
+      - run: npx playwright install --with-deps chromium
+      - run: node browser.cjs
+      - name: Record reviewed source
+        if: always()
+        run: |
+          mkdir -p evidence
+          git rev-parse HEAD > evidence/head.txt
+          cp index.html test.cjs oracle.cjs browser.cjs evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pilot-browser-evidence
+          path: evidence/
+          retention-days: 30
