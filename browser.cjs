@@ -1,5 +1,5 @@
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
-const {pathToFileURL}=require('node:url');
+const http=require('node:http');
 const viewports=[[1920,1080],[1366,768],[1024,768],[768,1024],[390,844]];
 const ids=['facts','signed','equiv','fractions','collect','expand'];
 const out=path.resolve('evidence');fs.mkdirSync(out,{recursive:true});
@@ -37,6 +37,9 @@ async function complete(page,{oneError=false,skipFirst=false,phaseName}={}){
  return {count,seen};
 }
 async function run(){
+ const server=http.createServer((req,res)=>{res.setHeader('Content-Type','text/html; charset=utf-8');res.end(fs.readFileSync('index.html'))});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ const url='http://127.0.0.1:'+server.address().port+'/';
  const browser=await chromium.launch({headless:true});
  try{
   for(const [width,height] of viewports){
@@ -44,7 +47,7 @@ async function run(){
    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,acceptDownloads:true});
    const page=await context.newPage();let errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.clock.setFixedTime(new Date('2026-12-11T10:00:00Z'));
-   await page.goto(pathToFileURL(path.resolve('index.html')).href);
+   await page.goto(url);
    await shot(page,dir,'00-library');
    for(const id of ids){
     await open(page,id);
@@ -107,7 +110,7 @@ async function run(){
    assert.deepEqual(errors,[],'browser exceptions '+name);
    await context.close();console.log('PASS '+name);
   }
- }finally{await browser.close();fs.writeFileSync(path.join(out,'journeys.json'),JSON.stringify(report,null,2))}
+ }finally{await browser.close();server.close();fs.writeFileSync(path.join(out,'journeys.json'),JSON.stringify(report,null,2))}
  assert.equal(report.length,30);assert.ok(report.every(x=>x.retention==='passed'));
  console.log('Passed 30 complete journeys; 5 viewports; persistence, export/import, mastery rechecks and later retrieval.');
 }
