@@ -8,7 +8,7 @@ header{padding-inline:max(18px,calc((100vw - 1084px)/2))}main>h1{margin:15px 0 1
 @media(max-width:850px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lesson-grid{grid-template-columns:1fr}.lesson-grid .diagram{max-width:none}}
 @media(max-width:600px){.grid{grid-template-columns:1fr}.card{min-height:0;padding:18px}.card button{width:100%}.card h2{font-size:21px}.lesson-grid{gap:12px}.controls button{flex:1 1 auto}.controls button#hint{flex:0 0 auto}header{padding-inline:14px}}
 @media print{.grid{grid-template-columns:repeat(2,1fr)}.card{min-height:0}.report-controls{display:none}}
-</style></head><body><header><b>Maths Bridge</b><small>Build your knowledge. Be ready for your next lesson.</small></header><main id="app"></main><footer>No account required • No personal details collected • Progress stays in this browser. Export your progress before changing devices.</footer><script>
+.domain{margin:22px 0}.domain>h2{font-size:20px;color:#183044;margin:0 0 12px}.domain .card{min-height:210px}.domain .card h2{font-size:20px}.domain .card button{margin-top:auto} @media(max-width:600px){.domain .card{min-height:0}} </style></head><body><header><b>Maths Bridge</b><small>Build your knowledge. Be ready for your next lesson.</small></header><main id="app"></main><footer>No account required • No personal details collected • Progress stays in this browser. Export your progress before changing devices.</footer><script>
 const sign=n=>n<0?'−'+Math.abs(n):String(n);
 const term=(n,v)=>n===0?'':(n===1?'':n===-1?'−':sign(n))+v;
 const expr=(a,b,v='x',w='')=>term(a,v)+(b===0?'':(a!==0&&b>0?'+':'')+(w?term(b,w):sign(b)))||'0';
@@ -40,6 +40,7 @@ function linear(raw){
 }
 function check(q,s){
  if(!String(s).trim())return false;
+ if(!['number','linear'].includes(q.type))return extraCheck(q,s);
  if(q.type==='linear'){const a=linear(s),b=linear(q.answer);return !!a&&!!b&&Object.keys(a.out).every(k=>a.out[k]===b.out[k])&&(!q.simplify||a.collected)}
  const a=number(s),b=number(q.answer);
  if(!a||!b||a.a*b.b!==b.a*a.b)return false;
@@ -120,11 +121,12 @@ function retentionPlan(m){const offset=Math.floor(Math.random()*variantCount(m))
 
 
 const escapeHTML=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-function mathHTML(s){return escapeHTML(s).replace(/(-?\d+|□)\/(\d+|□)/g,'<math aria-label="$1 over $2"><mfrac><mtext>$1</mtext><mtext>$2</mtext></mfrac></math>').replace(/([a-z])\^2/g,'$1<sup>2</sup>')}
+function mathHTML(s){return escapeHTML(s).replace(/(-?\d+|□)\/(\d+|□)/g,'<math aria-label="$1 over $2"><mfrac><mtext>$1</mtext><mtext>$2</mtext></mfrac></math>').replace(/([a-z])\^([2-5])/g,'$1<sup>$2</sup>')}
 function blockMath(s){return String(s).split('\n').map(x=>'<div class="equation">'+mathHTML(x)+'</div>').join('')}
 function svgWrap(title,desc,body,caption,w=520,h=180){return '<figure class="diagram"><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+escapeHTML(title+'. '+desc)+'"><title>'+escapeHTML(title)+'</title>'+body+'</svg><figcaption>'+escapeHTML(caption)+'</figcaption></figure>'}
 const svgText=(x,y,t,cls='label',anchor='middle')=>'<text x="'+x+'" y="'+y+'" class="'+cls+'" text-anchor="'+anchor+'">'+escapeHTML(t)+'</text>';
 function diagram(id){
+ if(!legacyIds.includes(id))return extensionDiagram(id);
  if(id==='facts'){
   let cells='';for(let row=0;row<7;row++)for(let col=0;col<8;col++)cells+='<rect x="'+(60+col*25)+'" y="'+(18+row*20)+'" width="21" height="16" rx="2" fill="'+(row<5?'#0e7777':'#e0a948')+'"/>';
   return svgWrap('Seven rows of eight','Five teal rows contain forty; two gold rows contain sixteen',cells+svgText(265,65,'5 × 8 = 40','label','start')+svgText(265,135,'2 × 8 = 16','label','start')+svgText(160,172,'8 in every row','small')+svgText(370,168,'40 + 16 = 56'),'Split a difficult fact into two easier facts. The total is still 56.',520,185)
@@ -151,12 +153,14 @@ function diagram(id){
  return svgWrap('Distribution area model','A rectangle has height three and two widths x and four; the areas are three x and twelve',b,'The area model illustrates distribution for a positive length x. For negative factors, use signed multiplication of both terms.',520,160)
 }
 function diagnose(q,input){
- if(q.wrong&&check({...q,answer:q.wrong,simplify:false},input))return q.feedback;
+ if(q.wrong&&(norm(input)===norm(q.wrong)||check({...q,answer:q.wrong,simplify:false},input)))return q.feedback;
+ if(!['linear','number'].includes(q.type))return helpByType[q.type]||'Check the requested answer format.';
  if(q.type==='linear'){const a=linear(input),b=linear(q.answer);if(a&&b&&Object.keys(a.out).every(k=>a.out[k]===b.out[k])&&!a.collected)return 'Your expression has the right value but is not fully collected. Combine repeated terms and remove zero terms.';if(!a)return 'Use an expanded expression with letters and signed coefficients, without brackets or extra multiplication signs.'}
  else{const a=number(input),b=number(q.answer);if(a&&b&&a.a*b.b===b.a*a.b&&q.simplify)return 'The value is right. Give the fraction in simplest form (or an integer).';if(!a)return 'Enter a whole number or fraction, using a slash between numerator and denominator.';if(a.a*b.b===-b.a*a.b&&b.a!==0n)return 'The magnitude is right; check the sign.'}
  return '';
 }
 function fadedGuide(m,q,stage){
+ if(q.guide0)return stage===0?q.guide0:q.guide1;
  const p=norm(q.prompt),nums=p.match(/\d+/g)?.map(Number)||[];
  if(m.id==='facts'){
   if(p.includes('*')&&!p.includes('□')){const [a,b]=nums,k=Math.min(a,5);return (k*b)+' + '+((a-k)*b)+' = □ (split '+a+' into '+k+' and '+(a-k)+')'}
@@ -175,10 +179,202 @@ function fadedGuide(m,q,stage){
  return stage===0?nums[0]+' × x + '+nums[0]+' × '+nums[1]+' = □':'Start with '+nums[0]+' × x. Then multiply the constant as well.';
 }
 
+
+/* PR02: foundational tranche A. The original six generators remain unchanged. */
+const legacyIds=['facts','signed','equiv','fractions','collect','expand'];
+const integerList=raw=>{
+ const t=String(raw).trim().replace(/[−–]/g,'-');
+ if(!/^[+-]?\d{1,8}(?:\s*,\s*[+-]?\d{1,8})*$/.test(t))return null;
+ return t.split(',').map(x=>Number(x.trim()));
+};
+function countedFraction(raw){
+ const m=/^(\d{1,8})\s*\/\s*([1-9]\d{0,7})$/.exec(String(raw).trim());
+ return m?[Number(m[1]),Number(m[2])]:null;
+}
+function extraCheck(q,raw){
+ if(q.type==='list'||q.type==='set'){
+  let a=integerList(raw),b=integerList(q.answer);
+  if(!a||!b||a.length!==b.length)return false;
+  if(q.type==='set'){if(new Set(a).size!==a.length)return false;a.sort((x,y)=>x-y);b.sort((x,y)=>x-y)}
+  return a.every((v,i)=>v===b[i]);
+ }
+ if(q.type==='parts'||q.type==='pair'){
+  const a=String(raw).split(',').map(countedFraction),b=q.answer.split(',').map(countedFraction);
+  return a.length===b.length&&a.every((v,i)=>v&&b[i]&&v[0]===b[i][0]&&v[1]===b[i][1]);
+ }
+ if(q.type==='power'){
+  const parse=x=>String(x).trim().toLowerCase().replace(/²/g,'^2').replace(/³/g,'^3').replace(/⁴/g,'^4').replace(/⁵/g,'^5').replace(/\s/g,'');
+  return /^[abxy]\^[2-5]$/.test(parse(raw))&&parse(raw)===parse(q.answer);
+ }
+ if(q.type==='coefficient'){const parse=x=>String(x).trim().toLowerCase().replace(/\s/g,'');return /^\d{1,3}[abxy]$/.test(parse(raw))&&parse(raw)===parse(q.answer)}
+ if(q.type==='product'){
+  const parse=x=>String(x).trim().toLowerCase().replace(/×/g,'*').replace(/\s/g,'');
+  const a=/^(?:(\d{1,3})\*([abxy])|([abxy])\*(\d{1,3}))$/.exec(parse(raw)),b=/^(\d{1,3})\*([abxy])$/.exec(parse(q.answer));
+  return !!a&&!!b&&Number(a[1]||a[4])===Number(b[1])&&(a[2]||a[3])===b[2];
+ }
+ if(q.type==='choice')return String(raw).trim().toLowerCase()===q.answer.toLowerCase();
+ return false;
+}
+const helpByType={
+ list:'Enter the numbers in the requested order, separated by commas.',
+ set:'Enter every required number once, separated by commas. Order does not matter.',
+ parts:'Use the actual counts in numerator/denominator form, for example 3/8. Do not simplify.',
+ pair:'Enter the two fractions in the original order, separated by a comma, using the requested denominator.',
+ power:'Use index notation, e.g. x^3 (or x³).',
+ product:'Use × or * for multiplication, e.g. 4*x.',
+ coefficient:'Write the coefficient directly before the letter, e.g. 4x.',
+ choice:'Enter the requested word exactly (capitalisation does not matter).'
+};
+const stepQ=(prompt,answer,hint,solution,guide0,guide1,wrong='',feedback='',type='number',simplify=false,visual=null)=>({...Q(prompt,answer,hint,solution,wrong,feedback,type,simplify),guide0,guide1,visual});
+const comma=a=>a.join(', ');
+const ascending=a=>a.slice().sort((x,y)=>x-y);
+const divisors=n=>{const a=[];for(let k=1;k<=n;k++)if(n%k===0)a.push(k);return a};
+const places=['ones','tens','hundreds','thousands','ten thousands','hundred thousands'];
+const letter=(a,b)=>'xaby'[(a+b)%4];
+const extension=[
+{id:'place',ids:'N01 · N02',title:'Whole-number place value and ordering',why:'Number, calculations, measures and decimals',domain:'Number',needs:[],variants:7,
+ lesson:'Read numbers from the highest place. A digit has a value determined by its position; zero holds an empty place. Compare the highest unequal place first.',
+ model:'36,407 = 30,000 + 6,000 + 400 + 7\nThe 6 represents 6,000, not 6.\n470 > 407 because 7 tens is greater than 0 tens.',
+ make:(i,a,b)=>{
+ const len=2+(a+b)%5,pow=10**(len-2),base=(a%9+1)*10**(len-1),d=b%8+1;
+ const x=base+d*pow,y=base+(pow===1?0:pow-1),z=base+(d+1)*pow;
+ if(i===0||i===1){const values=b%2?[x,y]:[y,x],ans=i===0?Math.max(...values):Math.min(...values);return stepQ('Which is '+(i===0?'greater':'smaller')+': '+values.join(' or ')+'?',ans,'Compare the highest unequal place.',values[0]+' '+(values[0]>values[1]?'>':'<')+' '+values[1], 'The highest digits agree. Compare the next place; the '+(i===0?'greater':'smaller')+' number is □.', 'Start at the leftmost digit.',values.find(v=>v!==ans),'Compare the highest unequal place, rather than individual digits.')}
+ if(i===2||i===3){const values=b%2?[z,y,x]:[x,z,y],ordered=ascending(values);if(i===3)ordered.reverse();return stepQ('Put '+comma(values)+' in '+(i===2?'ascending':'descending')+' order.',comma(ordered),'Compare from the highest place.',comma(ordered),'The '+(i===2?'smallest':'largest')+' number is '+ordered[0]+'. Write the whole ordered list.', 'Compare the first two numbers.',comma(ordered.slice().reverse()),'Ascending means smallest first; descending means largest first.','list')}
+ if(i===4||i===6){const pos=1+a%5,n=(b%9+1)*10**pos+(b%9+1===7?3:7);return stepQ(i===4?'What is the value of the '+(b%9+1)+' in '+n+'?':'Which digit is in the '+places[pos]+' place in '+n+'?',i===4?(b%9+1)*10**pos:b%9+1,'Count places from the ones digit.',places[pos]+': '+(b%9+1)+' × '+10**pos+' = '+(b%9+1)*10**pos,'The digit is in the '+places[pos]+' place. '+(i===4?'Multiply the digit by '+10**pos+'.':'Read the digit at that place.'),'Start at the ones place.',i===4?b%9+1:(b%9+1)*10**pos,'A digit and its place value are different.')}
+ const h=(a%9+1)*10000,t=(b%9+1)*100,u=(a+b)%9+1;return stepQ('Write '+h+' + '+t+' + '+u+' as one number.',h+t+u,'Keep zero placeholders in empty places.',h+' + '+t+' + '+u+' = '+(h+t+u),'The thousands and tens places are zero. Add the three place values.','Write the ten-thousands and hundreds in their correct columns.',Number(String(a%9+1)+String(b%9+1)+String(u)),'Keep the thousands and tens placeholders.')}
+},
+{id:'wholeadd',ids:'N03',title:'Adding and subtracting whole numbers',why:'All numerical calculations and fraction arithmetic',domain:'Number',needs:['place'],variants:4,
+ lesson:'Align matching place values. Exchange ten ones for one ten when adding, and reverse the exchange when subtracting. Check subtraction by adding back.',
+ model:'476 + 289 = 476 + 200 + 80 + 9 = 765\n802 − 457 = 802 − 400 − 50 − 7 = 345\n345 + 457 = 802.',
+ make:(i,a,b)=>{
+ const x=i===1?(a+1)*1000+2:i===3?1000+47*a:i===2?1000*a+80+b:100*a+80+b,y=i===1?100*b+57:i===3?19*b:100*b+40+a;
+ const sub=i%2===1,n=sub?Math.max(x,y):x,m=sub?Math.min(x,y):y,op=sub?' − ':' + ',ans=sub?n-m:n+m;
+ const hundreds=Math.floor(m/100)*100,tens=Math.floor(m%100/10)*10,ones=m%10,first=sub?n-hundreds:n+hundreds,second=sub?first-tens:first+tens;
+ return stepQ(n+op+m,ans,'Align place values or partition the second number.',n+op+hundreds+op+tens+op+ones+' = '+ans,second+op+ones+' = □',n+op+hundreds+' = '+first+'. Next '+(sub?'subtract':'add')+' the tens and ones.',sub?Math.abs(n%10-m%10)+10*Math.floor((n-m)/10):n+m+10,'Check the exchange between neighbouring place values.')}
+},
+{id:'wholemul',ids:'N06',title:'Multiplying whole numbers',why:'Area, scaling, algebra and ratio',domain:'Number',needs:['place','wholeadd','facts'],variants:4,
+ lesson:'Partition one factor into place values and multiply every part. Add the partial products; a tens digit contributes tens, not ones.',
+ model:'24 × 13 = 24 × 10 + 24 × 3\n= 240 + 72 = 312\n306 × 7 = 2100 + 42 = 2142.',
+ make:(i,a,b)=>{
+ const x=i===0||i===1?10*(a%9+1)+b%9+1:i===2?100*(a%9+1)+b%9+1:100*a+10*b+3;
+ const y=i<2?10*(b%9+1)+a%9+1:b%8+2;
+ const split=i<2?Math.floor(y/10)*10:Math.floor(x/100)*100,other=i<2?y-split:x-split,factor=i<2?x:y;
+ return stepQ(x+' × '+y,x*y,'Partition into place values and add partial products.',factor+' × '+split+' + '+factor+' × '+other+' = '+(x*y),(factor*split)+' + '+(factor*other)+' = □','Start with '+factor+' × '+split+'. Then multiply the other part.',factor*(split/10+other),'Check the tens or hundreds place. Multiply by the full place value.')}
+},
+{id:'signedorder',ids:'N09',title:'Ordering positive and negative numbers',why:'Signed arithmetic, coordinates and inequalities',domain:'Number',needs:['place'],variants:4,
+ lesson:'Numbers increase to the right on a number line. Zero separates positives and negatives. A negative number farther from zero is smaller.',
+ model:'−7 < −3 < 0 < 2\n−3 is greater than −7 because −3 lies to the right.',
+ make:(i,a,b)=>{const x=-(Math.min(a,b)+1),y=-(Math.max(a,b)+3),p=a+1,q=b+3;
+ if(i===0||i===1){const values=i===0?[x,y]:[-p,q],ans=Math.max(...values);return stepQ('Which is greater: '+values.map(sign).join(' or ')+'?',ans,'Greater means farther to the right.',sign(Math.min(...values))+' < '+sign(ans),'The number farther right is □.','Mark both numbers on a number line.',Math.min(...values),'Compare position, not distance from zero.')}
+ const values=i===2?[q,y,0,x]:[x,0,p,y],ordered=ascending(values);if(i===3)ordered.reverse();return stepQ('Put '+comma(values.map(sign))+' in '+(i===2?'ascending':'descending')+' order.',comma(ordered),'Use the number line.',comma(ordered.map(sign)),'The first number is '+sign(ordered[0])+'. Write the complete list.','Place zero between the negatives and positives.',comma(ordered.slice().reverse()),'Check the requested direction.','list')}
+},
+{id:'priority',ids:'N12',title:'Order of operations',why:'Substitution, powers, formulae and arithmetic',domain:'Number',needs:['wholeadd','facts'],variants:5,
+ lesson:'Evaluate brackets first. Multiplication and division have equal priority and are worked left to right. Addition and subtraction also have equal priority, left to right.',
+ model:'5 + 3 × 4 = 5 + 12 = 17\n(18 − 6) ÷ 3 + 2 = 12 ÷ 3 + 2 = 6\n24 ÷ 6 × 2 = 4 × 2 = 8.',
+ make:(i,a,b)=>{
+ let c=a%5+2,d=b%5+2,prod=a*b,prompt,ans,inter,wrong,feedback='Check the operation priority rather than working from left to right throughout.';
+ if(i===0){prompt=a+' + '+b+' × '+c;ans=a+b*c;inter=a+' + '+b*c;wrong=(a+b)*c}
+ if(i===1){prompt='('+a+' + '+b+') × '+c;ans=(a+b)*c;inter=(a+b)+' × '+c;wrong=a+b*c;feedback='Evaluate the brackets before multiplying.'}
+ if(i===2){prompt=prod+' ÷ '+a+' × '+c;ans=b*c;inter=b+' × '+c;wrong=prod/(a*c);feedback='Division and multiplication have equal priority; work left to right.'}
+ if(i===3){prompt=(a+b+c)+' − '+a+' + '+b;ans=b+c+b;inter=(b+c)+' + '+b;wrong=c;feedback='Addition and subtraction have equal priority; work left to right.'}
+ if(i===4){prompt='('+ (prod+c)+' − '+c+') ÷ '+a+' + '+d;ans=b+d;inter=b+' + '+d;wrong=b;feedback='After the bracket and division, remember the final addition.'}
+ return stepQ(prompt,ans,'Choose the next operation using the priority rules.',inter+' = '+ans,inter+' = □','Identify the operation to do first: '+(i===1||i===4?'the bracket':i===0?'the multiplication':i===2?'the division':'the subtraction')+'.',Number.isInteger(wrong)?wrong:'',feedback)}
+},
+{id:'factors',ids:'N13',title:'Factors and multiples',why:'Fraction simplification, common denominators and quadratics',domain:'Number',needs:['facts'],variants:4,
+ lesson:'A factor divides a number exactly. Factor pairs multiply to the number. Multiples are the results of multiplying the number by positive whole numbers.',
+ model:'18 = 1 × 18 = 2 × 9 = 3 × 6\nFactors of 18: 1, 2, 3, 6, 9, 18\nFirst four positive multiples of 7: 7, 14, 21, 28.',
+ make:(i,a,b)=>{const n=a*b;
+ if(i===0||i===1){const x=i===0?n:a*a,answer=divisors(x);return stepQ('List all positive factors of '+x+'.',comma(answer),'Find factor pairs from 1 upwards.','Factor pairs give '+comma(answer),'1 × '+x+'; look for the next pair. List every factor once.','Start with 1 and '+x+'.',comma([x,2*x,3*x]),'Those are multiples; factors must divide '+x+' exactly.','set')}
+ if(i===2)return stepQ('Write the first four positive multiples of '+a+'.',comma([a,2*a,3*a,4*a]),'Multiply by 1, 2, 3 and 4.',comma([a,2*a,3*a,4*a]),a+' × 1 = '+a+'; '+a+' × 2 = '+2*a+'. Complete the list.','Start with '+a+' × 1.',comma([0,a,2*a,3*a]),'The question asks for positive multiples, so do not start at zero.','list');
+ const yes=(a+b)%2===0,k=yes?a:n+1;return stepQ('Is '+k+' a factor of '+n+'? Enter yes or no.',yes?'yes':'no','A factor divides exactly.',yes?n+' ÷ '+k+' = '+b:k+' is greater than '+n+', so it is not a positive factor.','Test whether '+n+' can be divided exactly by '+k+'.','Think of the multiplication fact family.',yes?'no':'yes','A factor must divide the number with no remainder.','choice')}
+},
+{id:'fractionmeaning',ids:'F05',title:'Fractions as equal parts',why:'All fraction operations, probability and proportion',domain:'Fractions',needs:['facts'],variants:4,
+ lesson:'The denominator counts all equal parts of one whole. The numerator counts selected parts. A whole can be a strip, a shape or a set of objects.',
+ model:'3/8 means 3 of 8 equal parts.\nThe numerator is 3; the denominator is 8.\n2 of 5 equal objects is 2/5.',
+ make:(i,a,b)=>{const d=3+a%8,n=1+b%(d-1);
+ if(i===0||i===1)return stepQ(i===0?n+' of '+d+' equal parts are shaded. Write the fraction using these counts.':n+' of '+d+' objects are selected. Write the fraction using these counts.',n+'/'+d,'Count selected parts, then count all parts.',n+' selected out of '+d+' total = '+n+'/'+d,'Numerator = '+n+'; denominator = '+d+'. Write the fraction.','Count all the parts, including unshaded parts.',d+'/'+n,'The numerator counts selected parts; the denominator counts all equal parts.','parts',false,{kind:i===0?'strip':'objects',n,d});
+ const denom=i===2;return stepQ('In '+n+'/'+d+', how many '+(denom?'equal parts make the whole':'parts are selected')+'?',denom?d:n,'The denominator is below the fraction bar; the numerator is above it.',denom?'The denominator '+d+' counts all the equal parts.':'The numerator '+n+' counts selected parts.',denom?'Look below the fraction bar: that number is □.':'Look above the fraction bar: that number is □.','Name the relevant part of the fraction.',denom?n:d,'The numerator and denominator have different meanings.')}
+},
+{id:'simplifyfrac',ids:'F07',title:'Simplifying fractions',why:'Adding fractions, ratio and probability',domain:'Fractions',needs:['equiv','factors'],variants:4,
+ lesson:'Divide numerator and denominator by the same common factor. Continue until they share no positive common factor greater than one. The value does not change.',
+ model:'12/18 = 6/9 = 2/3\nDivide both by 2, then both by 3.\nThe fraction 2/3 is in simplest form.',
+ make:(i,a,b)=>{let d=3+a%7,n=1+b%(d-1),g=gcd(n,d);n/=g;d/=g;if(i===3){n=d+1}let k=i===0?2+a%5:i===1?6:i===2?2*(b%5+2):3+a%4;
+ const top=n*k,bot=d*k;
+ return stepQ('Simplify '+top+'/'+bot+' fully.',n+'/'+d,'Find a factor common to both numbers.',top+'/'+bot+' = '+(top/k)+'/'+(bot/k),'Divide both by '+k+': '+top+' ÷ '+k+' and '+bot+' ÷ '+k+'. Write the fraction in simplest form.','Find a common factor of '+top+' and '+bot+'.',top+'/'+bot,'The fraction has the correct value but is not yet fully simplified.','number',true)}
+},
+{id:'commonfrac',ids:'F10',title:'Finding common denominators',why:'Adding and subtracting fractions',domain:'Fractions',needs:['equiv','factors'],variants:3,
+ lesson:'Choose a denominator that both original denominators divide exactly. Multiply each numerator by the same factor as its denominator. Keep the values unchanged.',
+ model:'1/3 and 1/4 with denominator 12\n1/3 = 4/12\n1/4 = 3/12.',
+ make:(i,a,b)=>{const d=2+a%6,e=i===1?d*2:2+b%6+(a%6===b%6?1:0),n=1+b%(d-1),m=1+a%(e-1),D=i===1?e:i===2?2*d*e:d*e;
+ const u=n*D/d,v=m*D/e;
+ return stepQ('Rewrite '+n+'/'+d+' and '+m+'/'+e+' with denominator '+D+'.',u+'/'+D+', '+v+'/'+D,'Find the multiplier for each denominator.',n+'/'+d+' = '+u+'/'+D+'; '+m+'/'+e+' = '+v+'/'+D,n+' × '+(D/d)+' over '+D+', then '+m+' × '+(D/e)+' over '+D+'. Write both fractions.','Start with '+d+' × '+D/d+' = '+D+'.',n+'/'+D+', '+m+'/'+D,'If you change a denominator, scale its numerator by the same factor.','pair')}
+},
+{id:'notation',ids:'A01',title:'Understanding algebraic notation',why:'Expressions, equations and formulae',domain:'Algebra',needs:['facts','priority'],variants:5,
+ lesson:'A letter represents a number. A coefficient multiplies a letter. A power means repeated multiplication of the same base. Terms are separated by addition or subtraction.',
+ model:'4x = 4 × x, not 4 + x.\nx × x = x², not 2x.\n3a + 2b − 7 has three terms.',
+ make:(i,a,b)=>{const v=letter(a,b),k=a%9+2,p=2+b%4;
+ if(i===0)return stepQ('Write '+k+v+' as a multiplication using × or *.',k+'*'+v,'A coefficient multiplies the letter.',k+v+' = '+k+' × '+v,k+' × □. Write the complete multiplication.','Identify the coefficient and the letter.',k+'+'+v,'Adjacent coefficient and letter mean multiplication, not addition.','product');
+ if(i===1)return stepQ('Write '+k+' × '+v+' using concise algebraic notation.',k+v,'Write the coefficient immediately before the letter.',k+' × '+v+' = '+k+v,'Coefficient '+k+', letter '+v+'. Write them together.','The coefficient comes before the letter.',v+'+'+k,'This is multiplication, not addition.','coefficient');
+ if(i===2)return stepQ('Write '+Array(p).fill(v).join(' × ')+' using index notation.',v+'^'+p,'Count the number of equal factors.',Array(p).fill(v).join(' × ')+' = '+v+'^'+p,'Base '+v+', '+p+' repeated factors. Write the power.','The base is '+v+'.',p+v,'Repeated multiplication of a letter uses a power, not a coefficient.','power');
+ if(i===3)return stepQ('What is the numerical coefficient of '+k+v+'?',k,'The coefficient is the number multiplying the letter.',k+v+' means '+k+' × '+v+'. The coefficient is '+k+'.','The numerical factor in '+k+' × '+v+' is □.','Identify the number next to the letter.');
+ const w='xaby'[('xaby'.indexOf(v)+1)%4];return stepQ('How many terms are in '+k+v+' + '+b+w+' − '+a+'?',3,'Terms are separated by addition or subtraction.',k+v+', '+b+w+' and −'+a+' are three terms.','Separate the expression into its terms. Count them.','Look for addition and subtraction signs.',2,'Count the constant term as well.')}
+}
+];
+for(const m of extension){modules.push(m);coverage[m.id]={extra:0,diagnostic:m.id==='place'?[0,2,4,5]:m.id==='fractionmeaning'?[0,2]:m.id==='wholeadd'?[0,1]:m.id==='factors'?[0,2,3]:m.id==='notation'?[0,2,4]:[0,m.variants-1]}}
+const byId=id=>modules.find(m=>m.id===id);
+byId('signed').needs=['facts','wholeadd','signedorder'];
+byId('equiv').needs=['fractionmeaning','facts'];
+byId('fractions').needs=['commonfrac','simplifyfrac','wholeadd'];
+byId('collect').needs=['notation','signed'];
+byId('expand').needs=['notation','signed','wholemul'];
+const domainOf=m=>m.domain||(['facts','signed'].includes(m.id)?'Number':['equiv','fractions'].includes(m.id)?'Fractions':'Algebra');
+function visualStrip(n,d,kind='strip'){
+ let body='';for(let i=0;i<d;i++){
+  if(kind==='objects')body+='<circle cx="'+(38+i*45)+'" cy="44" r="17" fill="'+(i<n?'#78b8b3':'white')+'" stroke="#527078" stroke-width="2"/>';
+  else body+='<rect x="'+(24+i*472/d)+'" y="22" width="'+472/d+'" height="45" fill="'+(i<n?'#78b8b3':'white')+'" stroke="#527078"/>';
+ }
+ return svgWrap('Fraction of '+(kind==='objects'?'a set':'a strip'),n+' selected out of '+d+' equal parts',body,n+' selected; '+d+' in total.',520,90);
+}
+function extensionDiagram(id){
+ let b='',rect=(x,y,w,h,fill='#78b8b3')=>'<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" rx="3" fill="'+fill+'" stroke="#527078"/>';
+ const t=svgText;
+ if(id==='place'){
+ const headings=['10,000','1,000','100','10','1'],digits=['3','6','4','0','7'];
+ for(let i=0;i<5;i++){let x=12+i*99;b+=rect(x,35,95,48,i===1?'#f0d197':'#eaf3f2')+t(x+47,24,headings[i],'small')+t(x+47,65,digits[i]);}
+ return svgWrap('Place-value chart','Digits 3, 6, 4, 0, 7 in their respective places',b+t(160,111,'6 × 1,000 = 6,000')+t(359,111,'0 holds the tens place'),'Read from the highest place; zero is a placeholder.',520,128)}
+ if(id==='wholeadd'){
+ const blocks=(x,y,n,fill)=>Array.from({length:n},(_,i)=>rect(x+i*17,y,13,13,fill)).join('');
+ b+=t(134,22,'10 ones')+blocks(47,34,10,'#f0d197')+'<path d="M 240 40 H 292 l-10 -7 M 292 40 l-10 7" stroke="#183044" stroke-width="2" fill="none"/>'+rect(330,28,157,26,'#78b8b3')+t(408,46,'1 ten');
+ b+=t(260,91,'10 ones = 1 ten')+t(260,115,'Exchange in either direction');
+ return svgWrap('Place-value exchange','Ten small ones exchange for one ten of the same value',b,'An exchange changes the grouping but not the value.',520,132)}
+ if(id==='wholemul'){
+ b=rect(65,40,300,95)+rect(365,40,90,95,'#f0d197')+t(215,27,'10')+t(410,27,'3')+t(38,92,'24')+t(215,90,'240')+t(410,90,'72')+t(260,164,'24 × 13 = 240 + 72 = 312');
+ return svgWrap('Partition 13 into 10 and 3','Rectangle height 24, widths 10 and 3, partial products 240 and 72',b,'Each partial product must be included; the drawing is schematic.',520,180)}
+ if(id==='signedorder'){
+ const pos=n=>36+(n+7)*32;b='<line x1="25" y1="65" x2="495" y2="65" stroke="#183044" stroke-width="2"/>';
+ for(let n=-7;n<=7;n++)b+='<line x1="'+pos(n)+'" y1="58" x2="'+pos(n)+'" y2="72" stroke="#183044"/>'+t(pos(n),92,sign(n),'small');
+ for(let n of [-7,-3,0,2])b+='<circle cx="'+pos(n)+'" cy="65" r="5" fill="#0e7777"/>';
+ b+=t(260,26,'Numbers increase →')+t(260,123,'−7 < −3 < 0 < 2');
+ return svgWrap('Ordered number line','Minus seven lies left of minus three, zero and two',b,'Farther right means greater, including for negative numbers.',520,140)}
+ if(id==='priority'){
+ b+=rect(20,20,150,48,'#eaf3f2')+t(95,50,'5 + 3 × 4')+rect(192,20,145,48,'#f0d197')+t(264,50,'3 × 4 = 12')+rect(359,20,140,48)+t(429,50,'5 + 12 = 17')+t(181,48,'→')+t(348,48,'→')+t(260,102,'Multiply before adding');
+ return svgWrap('Order of operations','First evaluate 3 times 4, then add 5',b,'Multiplication and division are at the same priority level, as are addition and subtraction.',520,120)}
+ if(id==='factors'){
+ for(let i=0;i<3;i++){const [rows,cols]=[[1,18],[2,9],[3,6]][i],ox=12+i*170,sz=Math.min(14,148/cols);for(let row=0;row<rows;row++)for(let col=0;col<cols;col++)b+=rect(ox+col*sz,22+row*sz,sz-1,sz-1);b+=t(ox+75,90,rows+' × '+cols)}
+ return svgWrap('Factor rectangles for 18','One by eighteen, two by nine, and three by six arrays',b+t(260,126,'1, 2, 3, 6, 9, 18'),'Pair every factor with the factor that completes the product.',520,142)}
+ if(id==='fractionmeaning')return visualStrip(3,8);
+ if(id==='simplifyfrac'||id==='commonfrac'){
+ const strip=(y,n,d,fill)=>{for(let i=0;i<d;i++)b+=rect(112+i*384/d,y,384/d,26,i<n?fill:'#fff');b+=t(62,y+17,n+'/'+d)};
+ if(id==='simplifyfrac'){strip(10,12,18,'#78b8b3');strip(50,6,9,'#78b8b3');strip(90,2,3,'#78b8b3');return svgWrap('Equal fractions in simplest form','Twelve eighteenths, six ninths, two thirds have identical shaded lengths',b,'Regroup equal pieces without changing the shaded length.',520,130)}
+ strip(10,1,3,'#78b8b3');strip(50,4,12,'#78b8b3');strip(90,1,4,'#f0d197');strip(130,3,12,'#f0d197');return svgWrap('Common denominator','One third becomes four twelfths and one quarter becomes three twelfths',b,'Both final strips use equal-sized twelfths.',520,170)}
+ b=rect(18,24,72,48)+rect(94,24,72,48)+rect(170,24,72,48)+rect(246,24,72,48)+t(54,54,'x')+t(130,54,'x')+t(206,54,'x')+t(282,54,'x')+t(412,54,'4x')+t(260,110,'4 × x = 4x     •     x × x = x²');
+ return svgWrap('Coefficient and power','Four identical x quantities represent four x; x times x is x squared',b,'A coefficient counts copies being added. A power counts repeated factors.',520,130);
+}
+
 const key='mathsbridge-pilot-v1';let progress={},storageWarning=false;try{progress=validProgress(JSON.parse(localStorage.getItem(key)||'{}'),today())}catch{storageWarning=true};const app=document.getElementById('app');let active=null,phase='',qs=[],idx=0,results=[],locked=false,guidedHint=false,year=7;let originalPlan=[],baseLength=0,recheckAdded=false;let used=new Set();
 function save(){try{localStorage.setItem(key,JSON.stringify(progress))}catch{storageWarning=true}showStorageWarning()}function showStorageWarning(){document.getElementById('storage-warning')?.remove();if(storageWarning){let p=document.createElement('p');p.id='storage-warning';p.className='feedback';p.setAttribute('role','alert');p.textContent='Browser storage unavailable. Return to the library and export your progress before leaving.';app.prepend(p)}}
 function status(m){return progress[m.id]?.status||'Not yet checked'}
-function home(){active=null;app.innerHTML='<div class="tag">Independent learning · Pilot</div><h1>Ready for your next lesson?</h1><p>Choose a skill. Start with a short check or learn it from the beginning. Use paper for your working, without a calculator for these pilot skills. There is no timer.</p><p class="muted">Shared skills for Years 7–9 · six-module pilot</p><p id="notice" role="status"></p><div class="grid" id="cards"></div><div class="controls report-controls"><button id="export">Export progress</button><button id="print">Print progress</button><label>Import progress <input type="file" id="import" accept=".json,application/json"></label></div>';for(let m of modules){let card=document.createElement('section');card.className='card';card.innerHTML='<span class="tag">'+m.ids+'</span><h2>'+m.title+'</h2><p class="muted">'+m.why+'</p><p class="state">'+status(m)+'</p>';let btn=document.createElement('button');btn.textContent='Open module';btn.onclick=()=>open(m);card.append(btn);document.getElementById('cards').append(card)}showStorageWarning();document.getElementById('export').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify({version:1,progress},null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='maths-bridge-progress.json';a.click();URL.revokeObjectURL(url)};document.getElementById('print').onclick=()=>window.print();document.getElementById('import').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());progress=importProgress(d,today());save();home();document.getElementById('notice').textContent='Progress imported.'}catch{document.getElementById('notice').textContent='This is not a valid Maths Bridge progress file.'}}}
+function home(){active=null;app.innerHTML='<div class="tag">Independent learning · Pilot</div><h1>Ready for your next lesson?</h1><p>Choose a skill. Start with a short check or learn it from the beginning. Use paper for your working, without a calculator for these pilot skills. There is no timer.</p><p class="muted">Shared skills for Years 7–9 · foundational library</p><p id="notice" role="status"></p><div id="cards"></div><div class="controls report-controls"><button id="export">Export progress</button><button id="print">Print progress</button><label>Import progress <input type="file" id="import" accept=".json,application/json"></label></div>';for(const domain of ['Number','Fractions','Algebra']){const section=document.createElement('section');section.className='domain';section.innerHTML='<h2>'+domain+'</h2><div class="grid"></div>';document.getElementById('cards').append(section);for(let m of modules.filter(m=>domainOf(m)===domain)){let card=document.createElement('section');card.className='card';card.dataset.module=m.id;card.innerHTML='<span class="tag">'+m.ids+'</span><h2>'+m.title+'</h2><p class="muted">'+m.why+'</p><p class="state">'+status(m)+'</p>';let btn=document.createElement('button');btn.textContent='Open module';btn.onclick=()=>open(m);card.append(btn);section.querySelector('.grid').append(card)}}showStorageWarning();document.getElementById('export').onclick=()=>{let url=URL.createObjectURL(new Blob([JSON.stringify({version:1,progress},null,2)],{type:'application/json'}));let a=document.createElement('a');a.href=url;a.download='maths-bridge-progress.json';a.click();URL.revokeObjectURL(url)};document.getElementById('print').onclick=()=>window.print();document.getElementById('import').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());progress=importProgress(d,today());save();home();document.getElementById('notice').textContent='Progress imported.'}catch{document.getElementById('notice').textContent='This is not a valid Maths Bridge progress file.'}}}
 function shell(title,body){app.innerHTML='<button id="home">← Skills library</button><p class="tag">'+active.ids+' · '+phase+'</p><h1>'+title+'</h1><article>'+body+'</article>';document.getElementById('home').onclick=home;showStorageWarning()}
 function today(){let d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')}
 function open(m){active=m;phase='Overview';shell(m.title,'<p>Useful for: '+m.why+'.</p><p class="muted">Use paper if helpful. This is a non-calculator skill. Mastery checks include all essential variations ('+masteryPlan(m).length+' questions plus any rechecks).</p><p>Current status: <b>'+status(m)+'</b></p><div class="controls"><button class="primary" id="screen">Start diagnostic</button><button id="learn">Learn this skill</button><button id="master">Mastery check</button><button id="retain">Later retrieval</button></div><p id="recommend"></p>');document.getElementById('screen').onclick=()=>start('Diagnostic');document.getElementById('learn').onclick=learn;document.getElementById('master').onclick=()=>start('Mastery');let r=document.getElementById('retain');r.disabled=!['Secure','Retained'].includes(status(m))||progress[m.id].date>=today();r.onclick=()=>start('Retrieval');let needs=(m.needs||[]).map(id=>modules.find(x=>x.id===id)).filter(x=>!['Secure','Retained'].includes(status(x)));for(let n of needs){let b=document.createElement('button');b.textContent='Review '+n.title;b.onclick=()=>open(n);document.getElementById('recommend').append(b)}}
@@ -198,7 +394,7 @@ function start(p){
  baseLength=originalPlan.length;
  try{for(let v of originalPlan)qs.push(fresh(v));question()}catch(e){shell(active.title,'<p>There are not enough unused questions for this check. Please ask your teacher for a fresh check.</p>')}
 }
-function question(){locked=false;guidedHint=false;let q=qs[idx];shell(active.title,'<div class="bar"><i style="width:'+100*idx/qs.length+'%"></i></div><p class="muted">Question '+(idx+1)+' of '+qs.length+'</p><div class="math" id="prompt"></div><form id="form"><label for="answer">Your answer'+(q.simplify?(q.type==='linear'?' (fully simplified / expanded)':' (simplest form)'):'')+'</label><br><input type="text" id="answer" autocomplete="off" spellcheck="false" aria-describedby="format"><p class="muted" id="format">'+(q.type==='linear'?'Use letters, e.g. 3x-2.':'Use a number or fraction, e.g. 3/4. Use simplest form if requested.')+'</p><div class="controls"><button class="primary" type="submit">Check answer</button><button type="button" id="skip">I don’t know yet</button><button type="button" id="hint">Hint</button></div></form><div class="feedback" id="feedback" role="status" aria-live="polite"></div><button id="next" hidden>Continue</button>');document.getElementById('prompt').innerHTML=mathHTML(q.prompt).replace(/^(Simplify|Expand)\s+/,'<span class="instruction">$1</span>');let input=document.getElementById('answer'),f=document.getElementById('feedback'),hint=document.getElementById('hint');hint.hidden=phase!=='Guided practice'||idx>=4;hint.onclick=()=>{guidedHint=true;f.textContent=q.hint};if(phase==='Guided practice'&&idx<2){guidedHint=true;let guide=document.createElement('div');guide.className='guide';guide.innerHTML='<p class="hintlabel">'+(idx===0?'Complete the last step':'Use the first step')+'</p><div class="equation">'+mathHTML(fadedGuide(active,q,idx))+'</div>';document.getElementById('form').before(guide);}function submit(skip){if(locked||(!skip&&!input.value.trim()))return;locked=true;let ok=!skip&&check(q,input.value);results.push({ok,v:q.v,hint:guidedHint,prompt:q.prompt});let misconception=!ok&&!skip?diagnose(q,input.value):'';f.innerHTML='<strong>'+escapeHTML(ok?'Correct.':skip?'Here is a way to work it out.':misconception||'Not quite. Compare your working with this method.')+'</strong>'+blockMath(q.solution)+'<div class="equation">Answer: '+mathHTML(q.answer)+'</div>';document.querySelectorAll('#form button,#answer').forEach(x=>x.disabled=true);let next=document.getElementById('next');next.hidden=false;next.focus()}document.getElementById('form').onsubmit=e=>{e.preventDefault();submit(false)};document.getElementById('skip').onclick=()=>submit(true);document.getElementById('next').onclick=()=>{idx++;if(idx<qs.length){question();return}if(phase==='Mastery'&&!recheckAdded){
+function question(){locked=false;guidedHint=false;let q=qs[idx];shell(active.title,'<div class="bar"><i style="width:'+100*idx/qs.length+'%"></i></div><p class="muted">Question '+(idx+1)+' of '+qs.length+'</p><div class="math" id="prompt"></div><form id="form"><label for="answer">Your answer'+(q.simplify?(q.type==='linear'?' (fully simplified / expanded)':' (simplest form)'):'')+'</label><br><input type="text" id="answer" autocomplete="off" spellcheck="false" aria-describedby="format"><p class="muted" id="format">'+(helpByType[q.type]||(q.type==='linear'?'Use letters, e.g. 3x-2.':'Use a number or fraction, e.g. 3/4. Use simplest form if requested.'))+'</p><div class="controls"><button class="primary" type="submit">Check answer</button><button type="button" id="skip">I don’t know yet</button><button type="button" id="hint">Hint</button></div></form><div class="feedback" id="feedback" role="status" aria-live="polite"></div><button id="next" hidden>Continue</button>');document.getElementById('prompt').innerHTML=mathHTML(q.prompt).replace(/^(Simplify|Expand)\s+/,'<span class="instruction">$1</span>');if(q.visual){const v=document.createElement('div');v.innerHTML=visualStrip(q.visual.n,q.visual.d,q.visual.kind);document.getElementById('prompt').after(v)}let input=document.getElementById('answer'),f=document.getElementById('feedback'),hint=document.getElementById('hint');hint.hidden=phase!=='Guided practice'||idx>=4;hint.onclick=()=>{guidedHint=true;f.textContent=q.hint};if(phase==='Guided practice'&&idx<2){guidedHint=true;let guide=document.createElement('div');guide.className='guide';guide.innerHTML='<p class="hintlabel">'+(idx===0?'Complete the last step':'Use the first step')+'</p><div class="equation">'+mathHTML(fadedGuide(active,q,idx))+'</div>';document.getElementById('form').before(guide);}function submit(skip){if(locked||(!skip&&!input.value.trim()))return;locked=true;let ok=!skip&&check(q,input.value);results.push({ok,v:q.v,hint:guidedHint,prompt:q.prompt});let misconception=!ok&&!skip?diagnose(q,input.value):'';f.innerHTML='<strong>'+escapeHTML(ok?'Correct.':skip?'Here is a way to work it out.':misconception||'Not quite. Compare your working with this method.')+'</strong>'+blockMath(q.solution)+'<div class="equation">Answer: '+mathHTML(q.answer)+'</div>';document.querySelectorAll('#form button,#answer').forEach(x=>x.disabled=true);let next=document.getElementById('next');next.hidden=false;next.focus()}document.getElementById('form').onsubmit=e=>{e.preventDefault();submit(false)};document.getElementById('skip').onclick=()=>submit(true);document.getElementById('next').onclick=()=>{idx++;if(idx<qs.length){question();return}if(phase==='Mastery'&&!recheckAdded){
  const missed=results.filter(r=>!r.ok||r.hint);recheckAdded=true;
  if(missed.length&&missed.length<=Math.floor(.2*baseLength)){try{for(let m of missed)qs.push(fresh(m.v));question();return}catch{finish();return}}
  }finish()};input.focus()}

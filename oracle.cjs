@@ -43,7 +43,7 @@ function oracle(m,q){
  return [-3,0,2,7].every(x=>polynomial(q.answer,{x})===Number(v[1])*polynomial(v[2],{x}));
 }
 let count=0,legacy=0;
-for(let m of modules)for(let v=0;v<variantCount(m);v++)for(let a=2;a<=12;a++)for(let b=2;b<=12;b++){
+for(let m of modules.filter(m=>legacyIds.includes(m.id)))for(let v=0;v<variantCount(m);v++)for(let a=2;a<=12;a++)for(let b=2;b<=12;b++){
  const q=makeQuestion(m,v,a,b);
  requireTrue(oracle(m,q),'Oracle mismatch '+m.id+' '+q.prompt+' -> '+q.answer);
  requireTrue(check(q,q.answer),'mark '+q.prompt);
@@ -58,7 +58,7 @@ for(let s of ['2/4','0.5','1/0','1//2','1 2/24','1/02','1e0/2',''])requireTrue(!
 for(let s of ['0.5','2/4','50000000/99999999'])requireTrue(check(value,s)===(s!=='50000000/99999999'),'exact equality '+s);
 for(let s of ['3x-2','-2 + 3x','3*x - 2','3 x − 2'])requireTrue(check(algebra,s),'valid linear '+s);
 for(let s of ['x+2x-2','3x-2+0','3x-2+0y','3*x*-2','3*x-2*','3x--2','3x-2+','(3x-2)','3x-1 2','3x-2+0x'])requireTrue(!check(algebra,s),'invalid linear '+s);
-for(let m of modules){
+for(let m of modules.filter(m=>legacyIds.includes(m.id))){
  const plan=masteryPlan(m),good=plan.map((v,i)=>({ok:true,v,hint:false,prompt:'q'+i}));
  requireTrue(masteryDecision(plan,good),'all correct '+m.id);
  requireTrue(!masteryDecision(plan,good.slice(0,-1)),'partial '+m.id);
