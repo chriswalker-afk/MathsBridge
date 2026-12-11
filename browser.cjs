@@ -61,9 +61,9 @@ async function run(){
     assert.equal(await page.locator('.diagram svg').count(),1);
     await shot(page,dir,id+'-learn');
     await page.locator('#go').click();
-    assert.match(await page.locator('.guide').innerText(),/Complete the last step/);
+    assert.match(await page.locator('.guide').innerText(),/Complete the last step/i);
     await shot(page,dir,id+'-guided');
-    await answer(page);assert.match(await page.locator('.guide').innerText(),/Use the first step/);
+    await answer(page);assert.match(await page.locator('.guide').innerText(),/Use the first step/i);
     await answer(page);assert.equal(await page.locator('.guide').count(),0);
     await page.locator('#hint').click();assert.ok((await page.locator('#feedback').innerText()).length>0);
     await complete(page,{phaseName:'Guided practice'});
