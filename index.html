@@ -121,7 +121,7 @@ function retentionPlan(m){const offset=Math.floor(Math.random()*variantCount(m))
 
 
 const escapeHTML=x=>String(x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
-function mathHTML(s){return escapeHTML(s).replace(/(-?\d+|□)\/(\d+|□)/g,'<math aria-label="$1 over $2"><mfrac><mtext>$1</mtext><mtext>$2</mtext></mfrac></math>').replace(/([a-z])\^([2-5])/g,'$1<sup>$2</sup>')}
+function mathHTML(s){return escapeHTML(s).replace(/(-?\d+|[a-z]|□)\/(\d+|□)/g,'<math aria-label="$1 over $2"><mfrac><mtext>$1</mtext><mtext>$2</mtext></mfrac></math>').replace(/([a-z])\^([2-5])/g,'$1<sup>$2</sup>').replace(/√(\d+)/g,'<math aria-label="square root of $1"><msqrt><mn>$1</mn></msqrt></math>').replace(/∛(\d+)/g,'<math aria-label="cube root of $1"><mroot><mn>$1</mn><mn>3</mn></mroot></math>').replace(/∛\((−\d+)\)/g,'<math aria-label="cube root of $1"><mroot><mrow><mo>−</mo><mn>$1</mn></mrow><mn>3</mn></mroot></math>'.replace('<mo>−</mo>',''))}
 function blockMath(s){return String(s).split('\n').map(x=>'<div class="equation">'+mathHTML(x)+'</div>').join('')}
 function svgWrap(title,desc,body,caption,w=520,h=180){return '<figure class="diagram"><svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+escapeHTML(title+'. '+desc)+'"><title>'+escapeHTML(title)+'</title>'+body+'</svg><figcaption>'+escapeHTML(caption)+'</figcaption></figure>'}
 const svgText=(x,y,t,cls='label',anchor='middle')=>'<text x="'+x+'" y="'+y+'" class="'+cls+'" text-anchor="'+anchor+'">'+escapeHTML(t)+'</text>';
@@ -417,19 +417,19 @@ const trancheB=[
 {id:'powersroots',ids:'N17 · N18',title:'Squares, cubes and exact roots',domain:'Number',why:'Area, volume, Pythagoras and indices',needs:['facts'],variants:7,
  lesson:'A square multiplies a number by itself; a cube multiplies three copies. The principal square root is non-negative. A cube root reverses cubing and can be negative.',
  model:'6² = 6 × 6 = 36\n4³ = 4 × 4 × 4 = 64\n√36 = 6; ∛64 = 4; ∛(−64) = −4.',
- make:(i,a,b)=>{const n=i===1||i>=4?2+(a+b)%15:a+b-2;
+ make:(i,a,b)=>{const n=i===1||i===3||i===4||i===6?2+(a+b)%11:a+b-2;
  if(i===0||i===1){let k=i===0?2:3,prod=n**k;return BQ(n+(k===2?'²':'³'),prod,'Write '+k+' copies of the base as factors.',Array(k).fill(n).join(' × ')+' = '+prod,Array(k).fill(n).join(' × ')+' = □','Write the repeated multiplication.',n*k,'The exponent counts factors, not multiplication by '+k+'.')}
  if(i===2||i===3||i===4){const k=i===2?2:3,root=i===4?-n:n,power=root**k,prompt=(k===2?'√':'∛')+(power<0?'('+sign(power)+')':power);
  return BQ(prompt,root,'Which '+(k===2?'non-negative ':'')+'number multiplied by itself '+(k===2?'once':'twice')+' gives the radicand?',Array(k).fill(root<0?'('+sign(root)+')':root).join(' × ')+' = '+sign(power),'Find the number whose '+(k===2?'square':'cube')+' equals '+sign(power)+'.','Reverse '+(k===2?'squaring':'cubing')+'.',i===2?-root:power/k,'A root reverses a power; it does not mean divide by the index. '+(i===2?'The principal square root is non-negative.':''))}
  if(i===5)return BQ('A square has area '+n*n+' cm². Find its side length (cm).',n,'Area = side × side.','√'+n*n+' = '+n,'Find √'+n*n+'.','Use the square area formula.',n*n/2,'Find the square root, not half the area.');
  return BQ('A cube has volume '+n**3+' cm³. Find its edge length (cm).',n,'Volume = edge × edge × edge.','∛'+n**3+' = '+n,'Find ∛'+n**3+'.','Use the cube volume formula.',n**3/3,'Find the cube root, not a third of the volume.')}
 },
-{id:'decimalplace',ids:'F01',title:'Decimal place value and ordering',domain:'Fractions',why:'Decimal arithmetic, measures and percentages',needs:['place'],variants:5,
+{id:'decimalplace',ids:'F01',title:'Decimal place value and ordering',domain:'Fractions',why:'Decimal arithmetic, measures and percentages',needs:['place'],variants:7,
  lesson:'Digits to the right of the decimal point represent tenths, hundredths and thousandths. Trailing zeros do not change a decimal value. Compare corresponding places from left to right.',
  model:'0.407 = 4/10 + 7/1000\n0.4 = 0.40 = 0.400\n0.407 > 0.397 because 4 tenths > 3 tenths.',
  make:(i,a,b)=>{const u=a%9+1,t=b%9+1,h=(a+b)%9+1,k=a%5;
- if(i===0||i===1){let n=k*1000+u*100+t*10+h,pos=i===0?1:2,digit=i===0?u:t;return BQ('What is the value of the '+(i===0?'tenths':'hundredths')+' digit in '+fixed(n,3)+'?',dec(digit*10**(3-pos),3),'Read the position, not just the digit.',digit+' × '+dec(10**(3-pos),3)+' = '+dec(digit*10**(3-pos),3),'The digit is '+digit+'. Multiply by '+dec(10**(3-pos),3)+'.','Locate the '+(i===0?'tenths':'hundredths')+' column.',digit,'The digit alone is not its place value.','decimal')}
- if(i===2){let x=k*1000+u*100,y=x-1;return BQ('Compare '+fixed(x,3)+' and '+fixed(y,3)+'. Enter <, = or >.','>','Compare tenths before hundredths and thousandths.',fixed(x,3)+' > '+fixed(y,3),'Compare the first unequal digit.','Align the decimal points.','<','More decimal digits do not mean a larger value.','relation')}
+ if(i===0||i===1||i===5){let n=k*1000+u*100+t*10+h,pos=i===0?1:i===1?2:3,digit=[u,t,h][pos-1],name=['tenths','hundredths','thousandths'][pos-1];return BQ('What is the value of the '+name+' digit in '+fixed(n,3)+'?',dec(digit*10**(3-pos),3),'Read the position, not just the digit.',digit+' × '+dec(10**(3-pos),3)+' = '+dec(digit*10**(3-pos),3),'The digit is '+digit+'. Multiply by '+dec(10**(3-pos),3)+'.','Locate the '+name+' column.',digit,'The digit alone is not its place value.','decimal')}
+ if(i===2||i===6){let x=k*1000+u*100,y=x-1,first=i===2?dec(x):fixed(y,3),second=i===2?fixed(y,3):dec(x),rel=i===2?'>':'<';return BQ('Compare '+first+' and '+second+'. Enter <, = or >.',rel,'Compare tenths before hundredths and thousandths.',first+' '+rel+' '+second,'Compare the first unequal digit.','Align the decimal points.',i===2?'<':'>','More decimal digits do not mean a larger value.','relation')}
  if(i===3){let x=k*10+u;return BQ('Compare '+fixed(x,1)+' and '+fixed(x*100,3)+'. Enter <, = or >.','=','Trailing zeros do not change the value.',fixed(x,1)+' = '+fixed(x*100,3),'The extra zeros add nothing.','Write both to three decimal places.','<','Trailing zeros do not change the value.','relation')}
  let nums=[k*1000+u*100+1,k*1000+u*100,k*1000+u*100-1];let order=nums.slice().sort((x,y)=>x-y);if(b%2===0)order.reverse();
  return BQ('Put '+comma(nums.map(x=>dec(x,3)))+' in '+(b%2===0?'descending':'ascending')+' order.',comma(order.map(x=>dec(x,3))),'Write all values to three decimal places.',comma(order.map(x=>fixed(x,3))),'First value: '+dec(order[0],3)+'. Complete the ordered list.','Compare the first unequal place.',comma(order.slice().reverse().map(x=>dec(x,3))),'Check the requested direction, comparing place values.','dec-list')}
@@ -444,11 +444,11 @@ const trancheB=[
 {id:'decimaldiv',ids:'F04',title:'Dividing decimals by whole numbers',domain:'Fractions',why:'Fraction-to-decimal conversion and rates',needs:['decimalplace','wholediv'],variants:4,
  lesson:'Keep each digit in its place-value column during division. A decimal quotient may have more decimal places than the dividend. Append zeros when needed, then check by multiplying.',
  model:'4.8 ÷ 3 = 1.6 because 1.6 × 3 = 4.8\n3 ÷ 4 = 0.75 because 0.75 × 4 = 3\n0.84 ÷ 7 = 0.12.',
- make:(i,a,b)=>{const d=i===1?[2,4,5,8][a%4]:2+a%8,ans=i===0?10*(10*a+b):i===1?125*(1+b%8):i===2?10+b:100*(a%5)+b,top=d*ans;
- return BQ(dec(top)+' ÷ '+d,dec(ans),'Share each place value equally; append zeros if needed.',dec(ans)+' × '+d+' = '+dec(top),dec(top)+' ÷ '+d+' = □; check by multiplication.','Write '+dec(top)+' as '+fixed(top,3)+' and divide by '+d+'.',dec(ans*10),'Check the position of the decimal point.','decimal')}
+ make:(i,a,b)=>{const d=i===1?[2,4,5,8][a%4]:2+a%8,ans=i===0?10*(10*a+b):i===1?1000*(a-1)+1000/d*(1+b%(d-1)):i===2?10+b:100*(a%5)+b,top=d*ans;
+ return BQ(dec(top)+' ÷ '+d,dec(ans),'Share each place value equally; append zeros if needed.',dec(ans)+' × '+d+' = '+dec(top),(top/d)+' thousandths = □ as a decimal.','Write '+dec(top)+' as '+top+' thousandths, then divide by '+d+'.',dec(ans*10),'Check the position of the decimal point.','decimal')}
 },
 {id:'fractionamount',ids:'F12',title:'Finding a fraction of an amount',domain:'Fractions',why:'Percentages, ratio and probability',needs:['fractionmeaning','facts'],variants:4,
- lesson:'Divide the whole amount by the denominator to find one equal part. Multiply that part by the numerator to find the selected parts.',
+ lesson:'Divide the whole amount by the denominator to find one equal part. Multiply that part by the numerator to find the selected parts. An improper fraction can give more than the original amount.',
  model:'3/5 of 40 = 3 × (40 ÷ 5) = 3 × 8 = 24\n1/4 of 28 = 7.',
  make:(i,a,b)=>{const d=3+a%8,n=i===0?1:i===3?d+1:2+b%(d-2),unit=b+2,total=d*unit,ans=n*unit;
  return BQ(i===2?'A collection contains '+total+' objects. Find '+n+'/'+d+' of the collection.':'Find '+n+'/'+d+' of '+total+'.',ans,'Divide by the denominator first.',total+' ÷ '+d+' = '+unit+'; '+unit+' × '+n+' = '+ans,unit+' × '+n+' = □','Find one '+d+'th: '+total+' ÷ '+d+'.',Number.isInteger(total/n*d)?total/n*d:'','Divide by the denominator, then multiply by the numerator.')}
@@ -520,13 +520,7 @@ function bDiagram(id){
   return svgWrap('Factors and aligned multiples','Largest common factor of twelve and eighteen is six; first shared positive multiple of four and six is twelve',b,'Find the highest shared factor or the lowest positive shared multiple.',520,194);
  }
  if(id==='powersroots'){
-  for(let i=0;i<6;i++)for(let j=0;j<6;j++)b+=rect(38+j*22,35+i*22,20,20);
-  for(let k=2;k>=0;k--)for(let i=0;i<4;i++)for(let j=0;j<4;j++)b+=rect(296+j*25+k*13,45+i*25-k*13,23,23,k===0?'#78b8b3':'#f0d197');
-  // Four layers (schematic stack) are separately labelled; the drawing does not imply visible cells equal total.
-  b+=t(104,187,'6 × 6 = 36')+t(372,160,'4 × 4 per layer')+t(372,183,'4 layers = 64 cubes');
-  // Fourth layer is explicit in the labelled stacked layers; redraw as four separated mini-arrays.
   let layers='';for(let k=0;k<4;k++){let ox=262+(k%2)*114,oy=24+Math.floor(k/2)*80;for(let i=0;i<4;i++)for(let j=0;j<4;j++)layers+=rect(ox+j*14,oy+i*14,12,12,k%2?'#f0d197':'#78b8b3');layers+=t(ox+27,oy+68,'Layer '+(k+1),'small')}
-  b=b.slice(0,b.indexOf('<rect x="322"'))||b; // use fresh square and separated layers below
   b='';for(let i=0;i<6;i++)for(let j=0;j<6;j++)b+=rect(35+j*25,40+i*25,23,23);
   b+=layers+t(104,211,'6² = 36')+t(375,211,'4³ = 64');
   return svgWrap('Square and cube arrays','Six rows of six cells; four separate layers of sixteen cells each',b,'Squares have two equal factors; cubes have three. Roots reverse these operations.',520,230);
