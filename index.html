@@ -153,7 +153,7 @@ function diagram(id){
  return svgWrap('Distribution area model','A rectangle has height three and two widths x and four; the areas are three x and twelve',b,'The area model illustrates distribution for a positive length x. For negative factors, use signed multiplication of both terms.',520,160)
 }
 function diagnose(q,input){
- if(q.wrong&&check({...q,answer:q.wrong,simplify:false},input))return q.feedback;
+ if(q.wrong&&(norm(input)===norm(q.wrong)||check({...q,answer:q.wrong,simplify:false},input)))return q.feedback;
  if(!['linear','number'].includes(q.type))return helpByType[q.type]||'Check the requested answer format.';
  if(q.type==='linear'){const a=linear(input),b=linear(q.answer);if(a&&b&&Object.keys(a.out).every(k=>a.out[k]===b.out[k])&&!a.collected)return 'Your expression has the right value but is not fully collected. Combine repeated terms and remove zero terms.';if(!a)return 'Use an expanded expression with letters and signed coefficients, without brackets or extra multiplication signs.'}
  else{const a=number(input),b=number(q.answer);if(a&&b&&a.a*b.b===b.a*a.b&&q.simplify)return 'The value is right. Give the fraction in simplest form (or an integer).';if(!a)return 'Enter a whole number or fraction, using a slash between numerator and denominator.';if(a.a*b.b===-b.a*a.b&&b.a!==0n)return 'The magnitude is right; check the sign.'}
@@ -206,6 +206,7 @@ function extraCheck(q,raw){
   const parse=x=>String(x).trim().toLowerCase().replace(/²/g,'^2').replace(/³/g,'^3').replace(/⁴/g,'^4').replace(/⁵/g,'^5').replace(/\s/g,'');
   return /^[abxy]\^[2-5]$/.test(parse(raw))&&parse(raw)===parse(q.answer);
  }
+ if(q.type==='coefficient'){const parse=x=>String(x).trim().toLowerCase().replace(/\s/g,'');return /^\d{1,3}[abxy]$/.test(parse(raw))&&parse(raw)===parse(q.answer)}
  if(q.type==='product'){
   const parse=x=>String(x).trim().toLowerCase().replace(/×/g,'*').replace(/\s/g,'');
   const a=/^(?:(\d{1,3})\*([abxy])|([abxy])\*(\d{1,3}))$/.exec(parse(raw)),b=/^(\d{1,3})\*([abxy])$/.exec(parse(q.answer));
@@ -221,6 +222,7 @@ const helpByType={
  pair:'Enter the two fractions in the original order, separated by a comma, using the requested denominator.',
  power:'Use index notation, e.g. x^3 (or x³).',
  product:'Use × or * for multiplication, e.g. 4*x.',
+ coefficient:'Write the coefficient directly before the letter, e.g. 4x.',
  choice:'Enter the requested word exactly (capitalisation does not matter).'
 };
 const stepQ=(prompt,answer,hint,solution,guide0,guide1,wrong='',feedback='',type='number',simplify=false,visual=null)=>({...Q(prompt,answer,hint,solution,wrong,feedback,type,simplify),guide0,guide1,visual});
@@ -234,18 +236,18 @@ const extension=[
  lesson:'Read numbers from the highest place. A digit has a value determined by its position; zero holds an empty place. Compare the highest unequal place first.',
  model:'36,407 = 30,000 + 6,000 + 400 + 7\nThe 6 represents 6,000, not 6.\n470 > 407 because 7 tens is greater than 0 tens.',
  make:(i,a,b)=>{
- const len=2+(a+b)%5,pow=10**(len-2),base=(a%9+1)*10**(len-1),d=b%9+1;
+ const len=2+(a+b)%5,pow=10**(len-2),base=(a%9+1)*10**(len-1),d=b%8+1;
  const x=base+d*pow,y=base+(pow===1?0:pow-1),z=base+(d+1)*pow;
  if(i===0||i===1){const values=b%2?[x,y]:[y,x],ans=i===0?Math.max(...values):Math.min(...values);return stepQ('Which is '+(i===0?'greater':'smaller')+': '+values.join(' or ')+'?',ans,'Compare the highest unequal place.',values[0]+' '+(values[0]>values[1]?'>':'<')+' '+values[1], 'The highest digits agree. Compare the next place; the '+(i===0?'greater':'smaller')+' number is □.', 'Start at the leftmost digit.',values.find(v=>v!==ans),'Compare the highest unequal place, rather than individual digits.')}
  if(i===2||i===3){const values=b%2?[z,y,x]:[x,z,y],ordered=ascending(values);if(i===3)ordered.reverse();return stepQ('Put '+comma(values)+' in '+(i===2?'ascending':'descending')+' order.',comma(ordered),'Compare from the highest place.',comma(ordered),'The '+(i===2?'smallest':'largest')+' number is '+ordered[0]+'. Write the whole ordered list.', 'Compare the first two numbers.',comma(ordered.slice().reverse()),'Ascending means smallest first; descending means largest first.','list')}
- if(i===4||i===6){const pos=1+a%5,n=(b%9+1)*10**pos+7;return stepQ(i===4?'What is the value of the '+(b%9+1)+' in '+n+'?':'Which digit is in the '+places[pos]+' place in '+n+'?',i===4?(b%9+1)*10**pos:b%9+1,'Count places from the ones digit.',places[pos]+': '+(b%9+1)+' × '+10**pos+' = '+(b%9+1)*10**pos,'The digit is in the '+places[pos]+' place. '+(i===4?'Multiply the digit by '+10**pos+'.':'Read the digit at that place.'),'Start at the ones place.',i===4?b%9+1:(b%9+1)*10**pos,'A digit and its place value are different.')}
+ if(i===4||i===6){const pos=1+a%5,n=(b%9+1)*10**pos+(b%9+1===7?3:7);return stepQ(i===4?'What is the value of the '+(b%9+1)+' in '+n+'?':'Which digit is in the '+places[pos]+' place in '+n+'?',i===4?(b%9+1)*10**pos:b%9+1,'Count places from the ones digit.',places[pos]+': '+(b%9+1)+' × '+10**pos+' = '+(b%9+1)*10**pos,'The digit is in the '+places[pos]+' place. '+(i===4?'Multiply the digit by '+10**pos+'.':'Read the digit at that place.'),'Start at the ones place.',i===4?b%9+1:(b%9+1)*10**pos,'A digit and its place value are different.')}
  const h=(a%9+1)*10000,t=(b%9+1)*100,u=(a+b)%9+1;return stepQ('Write '+h+' + '+t+' + '+u+' as one number.',h+t+u,'Keep zero placeholders in empty places.',h+' + '+t+' + '+u+' = '+(h+t+u),'The thousands and tens places are zero. Add the three place values.','Write the ten-thousands and hundreds in their correct columns.',Number(String(a%9+1)+String(b%9+1)+String(u)),'Keep the thousands and tens placeholders.')}
 },
 {id:'wholeadd',ids:'N03',title:'Adding and subtracting whole numbers',why:'All numerical calculations and fraction arithmetic',domain:'Number',needs:['place'],variants:4,
  lesson:'Align matching place values. Exchange ten ones for one ten when adding, and reverse the exchange when subtracting. Check subtraction by adding back.',
  model:'476 + 289 = 476 + 200 + 80 + 9 = 765\n802 − 457 = 802 − 400 − 50 − 7 = 345\n345 + 457 = 802.',
  make:(i,a,b)=>{
- const x=i===1?(a+1)*1000+2:i===3?1000+47*a:100*a+80+b,y=i===1?100*b+57:i===3?19*b:100*b+40+a;
+ const x=i===1?(a+1)*1000+2:i===3?1000+47*a:i===2?1000*a+80+b:100*a+80+b,y=i===1?100*b+57:i===3?19*b:100*b+40+a;
  const sub=i%2===1,n=sub?Math.max(x,y):x,m=sub?Math.min(x,y):y,op=sub?' − ':' + ',ans=sub?n-m:n+m;
  const hundreds=Math.floor(m/100)*100,tens=Math.floor(m%100/10)*10,ones=m%10,first=sub?n-hundreds:n+hundreds,second=sub?first-tens:first+tens;
  return stepQ(n+op+m,ans,'Align place values or partition the second number.',n+op+hundreds+op+tens+op+ones+' = '+ans,second+op+ones+' = □',n+op+hundreds+' = '+first+'. Next '+(sub?'subtract':'add')+' the tens and ones.',sub?Math.abs(n%10-m%10)+10*Math.floor((n-m)/10):n+m+10,'Check the exchange between neighbouring place values.')}
@@ -312,13 +314,13 @@ const extension=[
  model:'4x = 4 × x, not 4 + x.\nx × x = x², not 2x.\n3a + 2b − 7 has three terms.',
  make:(i,a,b)=>{const v=letter(a,b),k=a%9+2,p=2+b%4;
  if(i===0)return stepQ('Write '+k+v+' as a multiplication using × or *.',k+'*'+v,'A coefficient multiplies the letter.',k+v+' = '+k+' × '+v,k+' × □. Write the complete multiplication.','Identify the coefficient and the letter.',k+'+'+v,'Adjacent coefficient and letter mean multiplication, not addition.','product');
- if(i===1)return stepQ('Write '+k+' × '+v+' using concise algebraic notation.',k+v,'Write the coefficient immediately before the letter.',k+' × '+v+' = '+k+v,'Coefficient '+k+', letter '+v+'. Write them together.','The coefficient comes before the letter.',v+'+'+k,'This is multiplication, not addition.','linear',true);
+ if(i===1)return stepQ('Write '+k+' × '+v+' using concise algebraic notation.',k+v,'Write the coefficient immediately before the letter.',k+' × '+v+' = '+k+v,'Coefficient '+k+', letter '+v+'. Write them together.','The coefficient comes before the letter.',v+'+'+k,'This is multiplication, not addition.','coefficient');
  if(i===2)return stepQ('Write '+Array(p).fill(v).join(' × ')+' using index notation.',v+'^'+p,'Count the number of equal factors.',Array(p).fill(v).join(' × ')+' = '+v+'^'+p,'Base '+v+', '+p+' repeated factors. Write the power.','The base is '+v+'.',p+v,'Repeated multiplication of a letter uses a power, not a coefficient.','power');
  if(i===3)return stepQ('What is the numerical coefficient of '+k+v+'?',k,'The coefficient is the number multiplying the letter.',k+v+' means '+k+' × '+v+'. The coefficient is '+k+'.','The numerical factor in '+k+' × '+v+' is □.','Identify the number next to the letter.');
  const w='xaby'[('xaby'.indexOf(v)+1)%4];return stepQ('How many terms are in '+k+v+' + '+b+w+' − '+a+'?',3,'Terms are separated by addition or subtraction.',k+v+', '+b+w+' and −'+a+' are three terms.','Separate the expression into its terms. Count them.','Look for addition and subtraction signs.',2,'Count the constant term as well.')}
 }
 ];
-for(const m of extension){modules.push(m);coverage[m.id]={extra:0,diagnostic:m.id==='place'?[0,2,4,5]:m.id==='fractionmeaning'?[0,2]:[0,m.variants-1]}}
+for(const m of extension){modules.push(m);coverage[m.id]={extra:0,diagnostic:m.id==='place'?[0,2,4,5]:m.id==='fractionmeaning'?[0,2]:m.id==='wholeadd'?[0,1]:m.id==='factors'?[0,2,3]:m.id==='notation'?[0,2,4]:[0,m.variants-1]}}
 const byId=id=>modules.find(m=>m.id===id);
 byId('signed').needs=['facts','wholeadd','signedorder'];
 byId('equiv').needs=['fractionmeaning','facts'];
@@ -346,7 +348,7 @@ function extensionDiagram(id){
  b+=t(260,91,'10 ones = 1 ten')+t(260,115,'Exchange in either direction');
  return svgWrap('Place-value exchange','Ten small ones exchange for one ten of the same value',b,'An exchange changes the grouping but not the value.',520,132)}
  if(id==='wholemul'){
- b=rect(80,40,260,95)+rect(340,40,110,95,'#f0d197')+t(210,27,'10')+t(395,27,'3')+t(51,92,'24')+t(210,90,'240')+t(395,90,'72')+t(260,164,'24 × 13 = 240 + 72 = 312');
+ b=rect(65,40,300,95)+rect(365,40,90,95,'#f0d197')+t(215,27,'10')+t(410,27,'3')+t(38,92,'24')+t(215,90,'240')+t(410,90,'72')+t(260,164,'24 × 13 = 240 + 72 = 312');
  return svgWrap('Partition 13 into 10 and 3','Rectangle height 24, widths 10 and 3, partial products 240 and 72',b,'Each partial product must be included; the drawing is schematic.',520,180)}
  if(id==='signedorder'){
  const pos=n=>36+(n+7)*32;b='<line x1="25" y1="65" x2="495" y2="65" stroke="#183044" stroke-width="2"/>';
