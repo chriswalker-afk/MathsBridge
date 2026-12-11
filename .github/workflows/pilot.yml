@@ -16,6 +16,7 @@ jobs:
       - run: node test.cjs
       - run: node oracle.cjs
       - run: node foundation-oracle.cjs
+      - run: node tranche-b-oracle.cjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -38,10 +39,10 @@ jobs:
         run: |
           mkdir -p evidence
           git rev-parse HEAD > evidence/head.txt
-          cp index.html test.cjs oracle.cjs foundation-oracle.cjs browser.cjs evidence/
+          cp index.html test.cjs oracle.cjs foundation-oracle.cjs tranche-b-oracle.cjs browser.cjs evidence/
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: foundation-browser-${{ matrix.viewport }}
+          name: core-library-browser-${{ matrix.viewport }}
           path: evidence/
           retention-days: 30
