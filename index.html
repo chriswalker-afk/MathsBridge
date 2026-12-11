@@ -530,7 +530,7 @@ function bDiagram(id){
   const rows=id==='decimalplace'?[['0','4','0','7']]:id==='decimaladd'?[['3','4','0','0'],['0','8','5','0'],['4','2','5','0']]:[['4','8','0','0'],['1','6','0','0']];
   for(let j=0;j<4;j++)b+=t(92+j*117,19,cols[j],'small');
   for(let i=0;i<rows.length;i++)for(let j=0;j<4;j++)b+=rect(36+j*117,30+i*42,112,37,j===1?'#f0d197':'#eaf3f2')+t(92+j*117,54+i*42,rows[i][j]);
-  const y=30+rows.length*42;b+=t(260,y+23,id==='decimalplace'?'0.407 = 4 tenths + 7 thousandths':id==='decimaladd'?'3.40 + 0.85 = 4.25':'4.8 ÷ 3 = 1.6');
+  for(let i=0;i<rows.length;i++)b+='<circle cx="150.5" cy="'+(60+i*42)+'" r="3.2" fill="#183044"/>';const y=30+rows.length*42;b+=t(260,y+23,id==='decimalplace'?'0.407 = 4 tenths + 7 thousandths':id==='decimaladd'?'3.40 + 0.85 = 4.25':'4.8 ÷ 3 = 1.6');
   return svgWrap('Decimal place-value columns','Digits of the example arranged in matching place-value columns',b,'The decimal point sits between ones and tenths. Keep each digit in its correct column.',520,y+39);
  }
  if(id==='fractodecimal'||id==='fdp'){
@@ -566,7 +566,7 @@ function fresh(v){
 function start(p){
  if(p==='Retrieval'&&(!['Secure','Retained'].includes(status(active))||progress[active.id].date>=today()))return;
  phase=p;idx=0;results=[];qs=[];recheckAdded=false;
- originalPlan=p==='Diagnostic'?coverage[active.id].diagnostic:p==='Retrieval'?retentionPlan(active):p==='Mastery'?masteryPlan(active):Array.from({length:5},(_,i)=>i%active.variants);
+ originalPlan=p==='Diagnostic'?coverage[active.id].diagnostic:p==='Retrieval'?retentionPlan(active):p==='Mastery'?masteryPlan(active):(active.id==='onestep'?[0,2,4,6,7]:active.id==='fdp'?[0,2,3,4,5]:Array.from({length:5},(_,i)=>i%active.variants));
  baseLength=originalPlan.length;
  try{for(let v of originalPlan)qs.push(fresh(v));question()}catch(e){shell(active.title,'<p>There are not enough unused questions for this check. Please ask your teacher for a fresh check.</p>')}
 }
