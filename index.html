@@ -596,7 +596,8 @@ const diagSignature=p=>p?diagHash(JSON.stringify([p.status,p.date,p.standard,p.p
 const diagSecure=p=>!!p&&['Secure','Retained'].includes(p.status);
 const diagDay=(x,day)=>typeof x==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(x)&&x<=day&&!Number.isNaN(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x;
 const diagRecordStatus=p=>p&&['Learning','Developing','Provisionally ready','Secure','Retained'].includes(p.status);
-const diagBudget=s=>s.mode==='broad'?30:12;
+const diagInitialBudget=s=>s.mode==='broad'?30:12;
+const diagBudget=s=>diagInitialBudget(s)+12*(s.followups||[]).length;
 const diagGoals=s=>s.mode==='broad'?diagRoots:[s.goal];
 function diagClosure(roots,catalog=diagCatalog){
  const known=new Set(),missing=new Set();
@@ -608,7 +609,7 @@ function diagNew(mode,goal,seed,day,progress={}){
  if(!['broad','target'].includes(mode)||(mode==='target'&&!diagOwn(diagCatalog,goal)))throw Error('Unknown diagnostic goal');
  const prior={},excluded=new Set();
  for(let m of modules){const p=progress[m.id];if(diagRecordStatus(p)){prior[m.id]={status:p.status,date:p.date};for(let prompt of p.prompts||[])excluded.add(prompt)}}
- return {version:diagVersion,matrix:diagMatrix,mode,goal:mode==='target'?goal:null,seed:seed>>>0,date:day,prior,excluded:[...excluded],events:[],reassessed:{}};
+ return {version:diagVersion,matrix:diagMatrix,mode,goal:mode==='target'?goal:null,seed:seed>>>0,date:day,prior,excluded:[...excluded],events:[],reassessed:{},followups:[]};
 }
 function diagItem(id,catalog=diagCatalog){
  const m=/^([NFA]\d\d):(\d{1,2}):(\d{1,2}):(\d{1,2})$/.exec(id);
@@ -664,6 +665,15 @@ function diagNext(s){
  const ids=[...dist.keys()].filter(id=>diagNeedsProbe(obs[id])).sort((a,b)=>dist.get(a)-dist.get(b)||influence(b)-influence(a)||a.localeCompare(b));
  for(let id of ids){const item=diagPick(s,id,obs,used);if(item)return item}return null;
 }
+function diagCanFollowup(s){
+ if(s.events.length!==diagBudget(s)||s.followups.length>=2)return false;
+ const candidate={...s,followups:[...s.followups,s.events.length]};
+ return !!diagNext(candidate);
+}
+function diagFollowup(s){
+ if(!diagCanFollowup(s))throw Error('No further diagnostic block is available');
+ s.followups.push(s.events.length);return s;
+}
 function diagAppend(s,id,raw,skip,day){
  const item=diagNext(s);if(!item||item.id!==id)throw Error('Not the current diagnostic question');
  const response=skip?null:String(raw).trim();
@@ -682,6 +692,7 @@ function diagValid(raw,day){
  if(!raw||raw.version!==diagVersion||raw.matrix!==diagMatrix||!['broad','target'].includes(raw.mode)||!Number.isInteger(raw.seed)||raw.seed<0||raw.seed>4294967295||!diagDay(raw.date,day))throw Error('Invalid diagnostic session');
  if(raw.mode==='broad'?raw.goal!==null:!diagOwn(diagCatalog,raw.goal))throw Error('Invalid goal');
  if(!Array.isArray(raw.excluded)||raw.excluded.length>2700||raw.excluded.some(p=>typeof p!=='string'||p.length>150)||new Set(raw.excluded).size!==raw.excluded.length)throw Error('Invalid excluded items');
+ if(!Array.isArray(raw.followups)||raw.followups.length>2||raw.followups.some((n,i)=>n!==diagInitialBudget(raw)+12*i||n>raw.events?.length))throw Error('Invalid follow-up blocks');
  if(!raw.prior||typeof raw.prior!=='object'||Array.isArray(raw.prior)||!raw.reassessed||typeof raw.reassessed!=='object'||Array.isArray(raw.reassessed)||!Array.isArray(raw.events)||raw.events.length>diagBudget(raw))throw Error('Invalid evidence');
  const clean=diagNew(raw.mode,raw.goal,raw.seed,raw.date);clean.excluded=raw.excluded.slice();
  for(let [id,p] of Object.entries(raw.prior)){
@@ -689,11 +700,14 @@ function diagValid(raw,day){
   clean.prior[id]={status:p.status,date:p.date};
  }
  for(let e of raw.events){
+  if(raw.followups.includes(clean.events.length))diagFollowup(clean);
   if(!e||!diagDay(e.date,day)||typeof e.id!=='string'||!['correct','incorrect','skipped'].includes(e.outcome))throw Error('Invalid attempt');
   if(e.outcome==='skipped'){if(e.response!==null)throw Error('Invalid skip')}
   else if(typeof e.response!=='string'||!e.response.trim()||e.response.length>120||e.response!==e.response.trim())throw Error('Invalid answer');
   if(diagAppend(clean,e.id,e.response,e.outcome==='skipped',e.date)!==e.outcome)throw Error('Answer evidence does not match marking');
  }
+ if(raw.followups.includes(clean.events.length))diagFollowup(clean);
+ if(clean.followups.length!==raw.followups.length)throw Error('Invalid follow-up history');
  for(let [id,p] of Object.entries(raw.reassessed)){
   if(!modules.some(m=>m.id===id)||!p||!Number.isInteger(p.after)||p.after<1||p.after>clean.events.length||typeof p.signature!=='string'||!/^[0-9a-f]{1,8}$/.test(p.signature))throw Error('Invalid reassessment');
   const relevant=clean.events.map((e,i)=>({module:diagCatalog[diagItem(e.id).skill].module,i})).filter(e=>e.module===id);
@@ -725,7 +739,7 @@ function diagReview(s,progress={},catalog=diagCatalog){
  const checks=[...new Set(pathway.flatMap(p=>p.waiting).filter(id=>diagOwn(catalog,id)&&!gaps.has(id)&&!rows[id]?.ready))].sort();
  const notChecked=Object.values(rows).filter(r=>!r.events.length).map(r=>r.id);
  const incomplete=Object.values(rows).filter(r=>r.events.length&&diagNeedsProbe(r.events)).map(r=>r.id);
- return {rows,pathway,checks,missing:[...missing].sort(),notChecked,incomplete,unsupported:diagFullCount-Object.keys(diagCatalog).length,budgetReached:s.events.length>=diagBudget(s),pending:!!diagNext(s)};
+ return {rows,pathway,checks,missing:[...missing].sort(),notChecked,incomplete,unsupported:diagFullCount-Object.keys(diagCatalog).length,budgetReached:s.events.length>=diagBudget(s),pending:!!diagNext(s),canFollowup:diagCanFollowup(s)};
 }
 
 // END DIAGNOSTIC ENGINE
@@ -738,7 +752,8 @@ function today(){let d=new Date();return [d.getFullYear(),String(d.getMonth()+1)
 function open(m){active=m;phase='Overview';shell(m.title,'<p>Useful for: '+m.why+'.</p><p class="muted">Use paper if helpful. This is a non-calculator skill. Mastery checks include all essential variations ('+masteryPlan(m).length+' questions plus any rechecks).</p><p>Current status: <b>'+status(m)+'</b></p><div class="controls"><button class="primary" id="screen">Start diagnostic</button><button id="learn">Learn this skill</button><button id="master">Mastery check</button><button id="retain">Later retrieval</button></div><p id="recommend"></p>');document.getElementById('screen').onclick=()=>start('Diagnostic');document.getElementById('learn').onclick=learn;document.getElementById('master').onclick=()=>start('Mastery');let r=document.getElementById('retain');r.disabled=!['Secure','Retained'].includes(status(m))||progress[m.id].date>=today();r.onclick=()=>start('Retrieval');let needs=(m.needs||[]).map(id=>modules.find(x=>x.id===id)).filter(x=>!['Secure','Retained'].includes(status(x)));for(let n of needs){let b=document.createElement('button');b.textContent='Review '+n.title;b.onclick=()=>open(n);document.getElementById('recommend').append(b)}}
 function learn(){phase='Learn';shell(active.title,'<p>'+active.lesson+'</p><h2>Worked example</h2><div class="lesson-grid">'+diagram(active.id)+'<div class="model">'+blockMath(active.model)+'</div></div><p>Read the worked example, then complete the final step of a similar example. The support will gradually disappear.</p><button class="primary" id="go">Guided practice</button>');document.querySelector('article').classList.add('lesson-article');document.getElementById('go').onclick=()=>start('Guided practice')}
 function fresh(v){
- const blocked=new Set([...(progress[active.id]?.prompts||[]),...qs.map(q=>q.prompt)]);
+ const diagnosticPrompts=diagnostic?diagnostic.events.map(e=>diagItem(e.id).q.prompt):[];
+ const blocked=new Set([...(progress[active.id]?.prompts||[]),...qs.map(q=>q.prompt),...diagnosticPrompts]);
  const pool=new Map();
  for(let a=2;a<=12;a++)for(let b=2;b<=12;b++){const q=makeQuestion(active,v,a,b);if(!blocked.has(q.prompt))pool.set(q.prompt,q)}
  const all=[...pool.values()],unused=all.filter(q=>!used.has(active.id+q.prompt)),pick=unused.length?unused:all;
@@ -811,8 +826,8 @@ function diagnosticSetup(){
 function diagnosticQuestion(){
  if(!diagnostic){diagnosticSetup();return}
  const item=diagNext(diagnostic);if(!item){diagnosticReport();return}
- const q=item.q,budget=diagBudget(diagnostic),count=diagnostic.events.length;
- diagnosticShell('Your independent check','<article class="diagnostic-article"><div class="progressline"><span>Question '+(count+1)+' · up to '+budget+'</span><span class="muted">'+(diagnostic.mode==='target'?'Focused check':'Broad check')+'</span></div><div class="bar" role="progressbar" aria-label="Question budget used" aria-valuenow="'+count+'" aria-valuemax="'+budget+'"><i style="width:'+100*count/budget+'%"></i></div><p class="muted">We may ask about an earlier skill if needed. No marks are shown during the check.</p><div class="math" id="diag-prompt"></div><form id="diag-form"><label for="diag-answer">Your answer'+(q.simplify?(q.type==='linear'?' (fully simplified / expanded)':' (simplest form)'):'')+'</label><br><input type="text" id="diag-answer" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="diag-format"><p id="diag-format" class="muted"></p><div class="controls"><button class="primary" type="submit" id="diag-submit">Submit answer</button><button type="button" id="diag-skip">I don’t know yet</button><button type="button" id="diag-pause">Save & return to library</button></div><p id="diag-error" role="status"></p></form></article>');
+ const q=item.q,offset=diagnostic.followups.at(-1)||0,budget=diagnostic.followups.length?12:diagInitialBudget(diagnostic),count=diagnostic.events.length-offset;
+ diagnosticShell('Your independent check','<article class="diagnostic-article"><div class="progressline"><span>Question '+(count+1)+' · up to '+budget+'</span><span class="muted">'+(diagnostic.followups.length?'Follow-up '+diagnostic.followups.length:diagnostic.mode==='target'?'Focused check':'Broad check')+'</span></div><div class="bar" role="progressbar" aria-label="Question budget used" aria-valuenow="'+count+'" aria-valuemax="'+budget+'"><i style="width:'+100*count/budget+'%"></i></div><p class="muted">We may ask about an earlier skill if needed. No marks are shown during the check.</p><div class="math" id="diag-prompt"></div><form id="diag-form"><label for="diag-answer">Your answer'+(q.simplify?(q.type==='linear'?' (fully simplified / expanded)':' (simplest form)'):'')+'</label><br><input type="text" id="diag-answer" maxlength="120" autocomplete="off" spellcheck="false" aria-describedby="diag-format"><p id="diag-format" class="muted"></p><div class="controls"><button class="primary" type="submit" id="diag-submit">Submit answer</button><button type="button" id="diag-skip">I don’t know yet</button><button type="button" id="diag-pause">Save & return to library</button></div><p id="diag-error" role="status"></p></form></article>');
  document.getElementById('diag-prompt').innerHTML=mathHTML(q.prompt).replace(/^(Simplify|Expand|Solve)\s+/,'<span class="instruction">$1</span>');
  document.getElementById('diag-format').textContent=helpByType[q.type]||(q.type==='linear'?'Use letters, e.g. 3x-2.':'Enter a number or fraction, e.g. 3/4.');
  const input=document.getElementById('diag-answer');let locked=false;
@@ -825,8 +840,8 @@ function diagnosticReport(){
  if(diagNext(diagnostic)){diagnosticQuestion();return}
  const result=diagReview(diagnostic,progress),rows=Object.values(result.rows),checked=rows.filter(r=>r.events.length),ready=checked.filter(r=>r.state==='provisionally ready').length;
  const label=diagnostic.mode==='target'?diagCatalog[diagnostic.goal].name:'Broad starting check';
- diagnosticShell('Your learning pathway','<article class="diagnostic-article"><div class="tag">'+escapeHTML(label)+'</div><h2>What your check tells us</h2><div class="diag-metrics"><div><b>'+diagnostic.events.length+' / '+diagBudget(diagnostic)+'</b><span>questions used</span></div><div><b>'+checked.length+'</b><span>skills sampled</span></div><div><b>'+ready+'</b><span>provisionally ready</span></div></div><p>These are screening results, not mastery certificates. '+(result.budgetReached?'The question limit was reached. Some skills may need more evidence.':'This check is complete.')+'</p><p class="muted">'+result.unsupported+' of the 117 matrix skills are not yet available. No claim is made about them.</p><div id="diag-report-controls" class="controls"></div><h2>Recommended next steps</h2><div id="diag-path"></div><h2>Evidence and uncertainty</h2><p class="muted">Two correct independent items give provisional readiness only. Mixed answers remain developing. Unchecked skills are not assumed secure.</p><div id="diag-evidence"></div></article>');
- const controls=document.getElementById('diag-report-controls');diagButton(controls,'New focused or broad check',diagnosticSetup,false,'diag-report-new');diagButton(controls,'Print pathway',()=>window.print(),false,'diag-report-print');
+ diagnosticShell('Your learning pathway','<article class="diagnostic-article"><div class="tag">'+escapeHTML(label)+'</div><h2>What your check tells us</h2><div class="diag-metrics"><div><b>'+diagnostic.events.length+' / '+diagBudget(diagnostic)+'</b><span>questions used</span></div><div><b>'+checked.length+'</b><span>skills sampled</span></div><div><b>'+ready+'</b><span>provisionally ready</span></div></div><p>These are screening results, not mastery certificates. '+(result.budgetReached?'The current question limit was reached. Some skills may need more evidence.':'This check is complete.')+'</p><p class="muted">'+result.unsupported+' of the 117 matrix skills are not yet available. No claim is made about them.</p><div id="diag-report-controls" class="controls"></div><h2>Recommended next steps</h2><div id="diag-path"></div><h2>Evidence and uncertainty</h2><p class="muted">Two correct independent items give provisional readiness only. Mixed answers remain developing. Unchecked skills are not assumed secure.</p><div id="diag-evidence"></div></article>');
+ const controls=document.getElementById('diag-report-controls');if(result.canFollowup)diagButton(controls,'Continue with up to 12 questions',()=>{diagFollowup(diagnostic);saveDiagnostic();diagnosticQuestion()},true,'diag-followup');diagButton(controls,'New focused or broad check',diagnosticSetup,false,'diag-report-new');diagButton(controls,'Print pathway',()=>window.print(),false,'diag-report-print');
  const path=document.getElementById('diag-path');
  if(!result.pathway.length)diagParagraph(path,checked.length?'No unresolved difficulty was observed in the sampled items. Use an independent mastery check before claiming a skill is secure.':'No responses have been recorded yet.');
  if(result.checks.length)diagParagraph(path,'Check these prerequisites before claiming readiness: '+result.checks.map(id=>diagCatalog[id].name).join('; ')+'. They are not automatically assigned as learning gaps.','diag-notice');
@@ -846,7 +861,7 @@ function diagnosticReport(){
   diagParagraph(d,row.events.filter(e=>e.outcome==='correct').length+' of '+row.events.length+' independent responses correct.');
   if(row.prior||row.current)diagParagraph(d,'Module-level evidence at start: '+(row.prior?row.prior.status+' ('+row.prior.date+')':'none')+'. Current: '+(row.current?row.current.status+' ('+row.current.date+')':'none')+'.','muted');
   if(row.conflict)diagParagraph(d,'Conflicting evidence: independent recheck recommended.','diag-notice');
-  for(let e of row.events){let p=document.createElement('p');p.className='diag-attempt';p.innerHTML='<span class="equation">'+mathHTML(e.item.q.prompt)+'</span><br>'+escapeHTML(e.outcome==='skipped'?'Not attempted':('Your answer: '+e.response+' · '+e.outcome))+'<br>Expected: '+mathHTML(e.item.q.answer);d.append(p)}
+  for(let e of row.events){let p=document.createElement('p');p.className='diag-attempt';p.innerHTML='<span class="equation">'+mathHTML(e.item.q.prompt)+'</span><br>'+escapeHTML(e.outcome==='skipped'?'Not attempted':('Your answer: '+e.response+' · '+e.outcome))+(result.canFollowup?'':'<br>Expected: '+mathHTML(e.item.q.answer));d.append(p)}
   evidence.append(d);
  }
  if(result.incomplete.length)diagParagraph(evidence,'Further evidence needed: '+result.incomplete.map(id=>diagCatalog[id].name).join('; ')+'.','diag-notice');
