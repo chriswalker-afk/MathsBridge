@@ -1,7 +1,11 @@
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
 const http=require('node:http');
-const viewports=[[1920,1080],[1366,768],[1024,768],[768,1024],[390,844]];
-const ids=['facts','signed','equiv','fractions','collect','expand'];
+const allViewports=[[1920,1080],[1366,768],[1024,768],[768,1024],[390,844]];
+const viewports=process.env.VIEWPORT?allViewports.filter(([w,h])=>w+'x'+h===process.env.VIEWPORT):allViewports;
+assert.ok(viewports.length,'Invalid VIEWPORT');
+const ids=['facts','signed','equiv','fractions','collect','expand','place','wholeadd','wholemul','signedorder','priority','factors','fractionmeaning','simplifyfrac','commonfrac','notation'];
+const diagnostics={facts:4,signed:4,place:4,factors:3,notation:3};
+const masteryCounts={facts:7,signed:17,place:8};
 const out=path.resolve('evidence');fs.mkdirSync(out,{recursive:true});
 const report=[];
 async function layout(page,label){
@@ -9,12 +13,12 @@ async function layout(page,label){
  assert.ok(g.scroll<=g.width+1,label+' overflow '+JSON.stringify(g));assert.ok(g.images,label+' invisible diagram');
 }
 async function shot(page,dir,name){
- await layout(page,name);await page.screenshot({path:path.join(dir,name+'.png'),fullPage:false,animations:'disabled'});
+ await page.evaluate(()=>scrollTo(0,0));await layout(page,name);await page.screenshot({path:path.join(dir,name+'.png'),fullPage:false,animations:'disabled'});
  const tall=await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight+2);
  if(tall)await page.screenshot({path:path.join(dir,name+'-full.png'),fullPage:true,animations:'disabled'});
 }
 async function open(page,id){
- await page.locator('#cards .card').nth(ids.indexOf(id)).getByRole('button',{name:'Open module'}).click();
+ await page.locator('#cards .card[data-module="'+id+'"]').getByRole('button',{name:'Open module'}).click();
 }
 async function answer(page,wrong=false,skip=false){
  const expected=await page.evaluate(()=>({answer:qs[idx].answer,prompt:qs[idx].prompt,phase,idx}));
@@ -49,13 +53,16 @@ async function run(){
    await page.clock.setFixedTime(new Date('2026-12-11T10:00:00Z'));
    await page.goto(url);
    await shot(page,dir,'00-library');
+   assert.equal(await page.locator('#cards .card').count(),ids.length);
+   assert.equal(await page.locator('#cards .domain').count(),3);
+   await open(page,'fractions');assert.match(await page.locator('#recommend').innerText(),/Finding common denominators/);await page.locator('#recommend').getByRole('button',{name:/Review Finding common denominators/}).click();assert.equal(await page.locator('h1').innerText(),'Finding common denominators');await page.locator('#home').click();
    for(const id of ids){
     await open(page,id);
     assert.ok(await page.locator('#retain').isDisabled());
     await page.locator('#screen').click();
     assert.ok(await page.locator('#hint').isHidden());
     const diagnostic=await complete(page,{skipFirst:true,phaseName:'Diagnostic'});
-    assert.equal(diagnostic.count,['facts','signed'].includes(id)?4:2);
+    assert.equal(diagnostic.count,diagnostics[id]||2);
     assert.match(await page.locator('article').innerText(),/Developing|Learning/);
     await page.locator('#learn').click();
     assert.equal(await page.locator('.diagram svg').count(),1);
@@ -71,7 +78,7 @@ async function run(){
     assert.ok(await page.locator('#hint').isHidden());assert.equal(await page.locator('.guide').count(),0);
     await shot(page,dir,id+'-mastery');
     const mastery=await complete(page,{oneError:true,phaseName:'Mastery'});
-    assert.equal(mastery.count,id==='signed'?17:id==='facts'?7:6);
+    assert.equal(mastery.count,masteryCounts[id]||6);
     assert.match(await page.locator('article').innerText(),/Skill secure/);
     await page.locator('#back').click();assert.ok(await page.locator('#retain').isDisabled());
     await page.locator('#home').click();
@@ -79,20 +86,20 @@ async function run(){
    }
    await shot(page,dir,'99-secure-library');
    await page.reload();
-   assert.equal(await page.locator('.state').filter({hasText:'Secure'}).count(),6);
+   assert.equal(await page.locator('.state').filter({hasText:'Secure'}).count(),ids.length);
    const downloadPromise=page.waitForEvent('download');await page.locator('#export').click();
    const dl=await downloadPromise,exportFile=path.join(dir,'progress.json');await dl.saveAs(exportFile);
-   const data=JSON.parse(fs.readFileSync(exportFile,'utf8'));assert.equal(Object.keys(data.progress).length,6);
+   const data=JSON.parse(fs.readFileSync(exportFile,'utf8'));assert.equal(Object.keys(data.progress).length,ids.length);
    // Import into a clean local store, then re-read after reload.
    await page.evaluate(()=>localStorage.clear());await page.reload();
-   assert.equal(await page.locator('.state').filter({hasText:'Not yet checked'}).count(),6);
+   assert.equal(await page.locator('.state').filter({hasText:'Not yet checked'}).count(),ids.length);
    await page.locator('#import').setInputFiles(exportFile);
-   await page.waitForFunction(()=>document.querySelectorAll('.state').length===6&&[...document.querySelectorAll('.state')].every(x=>x.textContent==='Secure'));
-   await page.reload();assert.equal(await page.locator('.state').filter({hasText:'Secure'}).count(),6);
+   await page.waitForFunction(n=>document.querySelectorAll('.state').length===n&&[...document.querySelectorAll('.state')].every(x=>x.textContent==='Secure'),ids.length);
+   await page.reload();assert.equal(await page.locator('.state').filter({hasText:'Secure'}).count(),ids.length);
    // Bad imports preserve previous state.
    await page.locator('#import').setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{"version":99}')});
    await page.waitForFunction(()=>document.getElementById('notice')?.textContent.includes('not a valid'));
-   assert.equal(await page.locator('.state').filter({hasText:'Secure'}).count(),6);
+   assert.equal(await page.locator('.state').filter({hasText:'Secure'}).count(),ids.length);
    await page.clock.setFixedTime(new Date('2026-12-13T10:00:00Z'));
    for(const id of ids){
     await open(page,id);assert.ok(await page.locator('#retain').isEnabled());await page.locator('#retain').click();
@@ -103,7 +110,7 @@ async function run(){
     await page.locator('#back').click();assert.ok(await page.locator('#retain').isDisabled());await page.locator('#home').click();
    }
    await shot(page,dir,'100-retained-library');await page.reload();
-   assert.equal(await page.locator('.state').filter({hasText:'Retained'}).count(),6);
+   assert.equal(await page.locator('.state').filter({hasText:'Retained'}).count(),ids.length);
    await page.clock.setFixedTime(new Date('2026-12-15T10:00:00Z'));
    await open(page,'facts');await page.locator('#retain').click();await complete(page,{oneError:true,phaseName:'Retrieval'});
    assert.match(await page.locator('article').innerText(),/Developing/);
@@ -111,7 +118,7 @@ async function run(){
    await context.close();console.log('PASS '+name);
   }
  }finally{await browser.close();server.close();fs.writeFileSync(path.join(out,'journeys.json'),JSON.stringify(report,null,2))}
- assert.equal(report.length,30);assert.ok(report.every(x=>x.retention==='passed'));
- console.log('Passed 30 complete journeys; 5 viewports; persistence, export/import, mastery rechecks and later retrieval.');
+ assert.equal(report.length,ids.length*viewports.length);assert.ok(report.every(x=>x.retention==='passed'));
+ console.log('Passed '+report.length+' complete journeys; '+viewports.length+' viewports; persistence, export/import, mastery rechecks, prerequisite navigation and later retrieval.');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
