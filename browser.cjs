@@ -3,9 +3,10 @@ const http=require('node:http');
 const allViewports=[[1920,1080],[1366,768],[1024,768],[768,1024],[390,844]];
 const viewports=process.env.VIEWPORT?allViewports.filter(([w,h])=>w+'x'+h===process.env.VIEWPORT):allViewports;
 assert.ok(viewports.length,'Invalid VIEWPORT');
-const ids=['facts','signed','equiv','fractions','collect','expand','place','wholeadd','wholemul','signedorder','priority','factors','fractionmeaning','simplifyfrac','commonfrac','notation'];
-const diagnostics={facts:4,signed:4,place:4,factors:3,notation:3};
-const masteryCounts={facts:7,signed:17,place:8};
+const inheritedIds=['facts','signed','equiv','fractions','collect','expand','place','wholeadd','wholemul','signedorder','priority','factors','fractionmeaning','simplifyfrac','commonfrac','notation'];
+const ids=[...inheritedIds,'wholediv','hcflcm','powersroots','decimalplace','decimaladd','decimaldiv','fractionamount','fractodecimal','fdp','equality','onestep'];
+const diagnostics={facts:4,signed:4,place:4,factors:3,notation:3,wholediv:3,powersroots:4,decimalplace:3,fdp:3,equality:3,onestep:4};
+const masteryCounts={facts:7,signed:17,place:8,powersroots:8,decimalplace:8,fdp:7,equality:7,onestep:9};
 const out=path.resolve('evidence');fs.mkdirSync(out,{recursive:true});
 const report=[];
 async function layout(page,label){
@@ -15,15 +16,16 @@ async function layout(page,label){
 async function shot(page,dir,name){
  await page.evaluate(()=>scrollTo(0,0));await layout(page,name);await page.screenshot({path:path.join(dir,name+'.png'),fullPage:false,animations:'disabled'});
  const tall=await page.evaluate(()=>document.documentElement.scrollHeight>innerHeight+2);
- if(tall)await page.screenshot({path:path.join(dir,name+'-full.png'),fullPage:true,animations:'disabled'});
+ if(tall||inheritedIds.some(id=>name.startsWith(id+'-'))||name.includes('library'))await page.screenshot({path:path.join(dir,name+'-full.png'),fullPage:true,animations:'disabled'});
 }
 async function open(page,id){
  await page.locator('#cards .card[data-module="'+id+'"]').getByRole('button',{name:'Open module'}).click();
 }
 async function answer(page,wrong=false,skip=false){
- const expected=await page.evaluate(()=>({answer:qs[idx].answer,prompt:qs[idx].prompt,phase,idx}));
- if(skip)await page.locator('#skip').click();else{await page.locator('#answer').fill(wrong?'99999999':expected.answer);await page.getByRole('button',{name:'Check answer'}).click()}
+ const expected=await page.evaluate(()=>({answer:qs[idx].answer,prompt:qs[idx].prompt,phase,idx,wrong:qs[idx].wrong&&!check(qs[idx],qs[idx].wrong)?qs[idx].wrong:null,feedback:qs[idx].feedback}));
+ if(skip)await page.locator('#skip').click();else{await page.locator('#answer').fill(wrong?(expected.wrong||'99999999'):expected.answer);await page.getByRole('button',{name:'Check answer'}).click()}
  const f=await page.locator('#feedback').innerText();assert.equal(f.startsWith('Correct.'),!wrong&&!skip,expected.prompt+' '+f);
+ if(wrong&&!skip&&expected.wrong&&expected.feedback)assert.ok(f.startsWith(expected.feedback),expected.prompt+' targeted feedback: '+f);
  // Duplicate submissions must be blocked once marked.
  assert.ok(await page.locator('#answer').isDisabled());
  await page.locator('#next').click();
@@ -49,6 +51,7 @@ async function run(){
   for(const [width,height] of viewports){
    const name=width+'x'+height,dir=path.join(out,name);fs.mkdirSync(dir,{recursive:true});
    const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,acceptDownloads:true});
+   await context.addInitScript(({width,height})=>{let state=(width*65537+height)>>>0;Math.random=()=>{state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296}}, {width,height});
    const page=await context.newPage();let errors=[];page.on('pageerror',e=>errors.push(e.message));
    await page.clock.setFixedTime(new Date('2026-12-11T10:00:00Z'));
    await page.goto(url);
@@ -56,6 +59,7 @@ async function run(){
    assert.equal(await page.locator('#cards .card').count(),ids.length);
    assert.equal(await page.locator('#cards .domain').count(),3);
    await open(page,'fractions');assert.match(await page.locator('#recommend').innerText(),/Finding common denominators/);await page.locator('#recommend').getByRole('button',{name:/Review Finding common denominators/}).click();assert.equal(await page.locator('h1').innerText(),'Finding common denominators');await page.locator('#home').click();
+   await open(page,'fractodecimal');await page.locator('#recommend').getByRole('button',{name:/Review Dividing decimals by whole numbers/}).click();assert.equal(await page.locator('h1').innerText(),'Dividing decimals by whole numbers');await page.locator('#home').click();
    for(const id of ids){
     await open(page,id);
     assert.ok(await page.locator('#retain').isDisabled());
@@ -118,7 +122,7 @@ async function run(){
    await context.close();console.log('PASS '+name);
   }
  }finally{await browser.close();server.close();fs.writeFileSync(path.join(out,'journeys.json'),JSON.stringify(report,null,2))}
- assert.equal(report.length,ids.length*viewports.length);assert.ok(report.every(x=>x.retention==='passed'));
+ assert.equal(report.length,ids.length*viewports.length);assert.equal(report.filter(x=>inheritedIds.includes(x.module)).length,inheritedIds.length*viewports.length);assert.ok(report.every(x=>x.retention==='passed'));
  console.log('Passed '+report.length+' complete journeys; '+viewports.length+' viewports; persistence, export/import, mastery rechecks, prerequisite navigation and later retrieval.');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});
